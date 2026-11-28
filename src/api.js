@@ -27,6 +27,7 @@ import { libState } from './ui/library/state.js';
 import { openPersonaCharacter } from './ui/persona/personaCharacter.js';
 import { closePopovers, placePopover } from './ui/popover.js';
 import { openInstanceEditor } from './ui/roster/instanceEditor.js';
+import { openTemplateSync, pendingTemplateChanges } from './ui/roster/templateSync.js';
 import { openInstanceExtSheet } from './ui/roster/instanceExtSheet.js';
 import { isEnemy, renderRoster } from './ui/roster/rosterBar.js';
 import { bindTabs } from './ui/tabs.js';
@@ -41,8 +42,9 @@ import { bindTabs } from './ui/tabs.js';
  *  12 added fields: values on every NPC card, placed in the card's root / Identity / Profile section, sent to and read from the LLM; getFields.
  *  13 added sections (new card sections next to Identity / Profile), derived fields (dependsOn + derive), getSections, getFieldValue.
  *  14 added sceneTabs: extra tabs on the scene cards (an NPC's and your own popover in the scene bar).
+ *  15 added templateChanges and openTemplateSync (a card edited after its character joined this chat).
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 14;
+export const API_VERSION = 15;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -150,6 +152,13 @@ export function exposePublicApi() {
         getTemplate: (id) => lib()[id] || null,
         /** A card from NPC Book's library or any extension library (templateLibrary), or null. */
         getAnyTemplate: (id) => anyTemplate(id),
+        /**
+         * What changed on a chat character's card since it joined this chat (or was last synced): sync group keys such as
+         * 'description' or 'ext:<extension id>', [] when nothing changed or there is no chat / card. API 15.
+         */
+        templateChanges: (ref) => { const inst = hasChat() ? findInstance(ref) : null; return inst ? pendingTemplateChanges(inst) : []; },
+        /** Open the dialog that pulls a card's changes into this chat's copy. Resolves true when synced. API 15. */
+        openTemplateSync: (ref) => { const inst = hasChat() ? findInstance(ref) : null; return inst ? openTemplateSync(inst.id) : Promise.resolve(false); },
         /** Every card: NPC Book's library plus extension libraries ({ [id]: template }, live objects). */
         getAllTemplates: () => allTemplates(),
         /** True when an id is used by NPC Book's library or any extension library. Ids are unique across all of them. */
