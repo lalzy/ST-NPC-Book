@@ -1,7 +1,7 @@
 // NPC Book — pure logic (no DOM / no SillyTavern imports). Testable in Node.
 // Finds and parses the <npcs> tracker block in a reply.
 
-import { matchBracket, parseLenientJson, runsToEnd, salvageObjects } from './json.js';
+import { dropEmptyFenceAt, matchBracket, parseLenientJson, runsToEnd, salvageObjects } from './json.js';
 
 export const TRACKER_TAG = 'npcs';
 
@@ -53,9 +53,17 @@ export function extractTracker(text) {
     const blockRe = /<npcs\b[^>]*>[\s\S]*?<\/npcs>/gi;
     const blocks = src.match(blockRe) || [];
     const single = tagAt === start && blocks.length === 1 && arrays.length <= 1 && (src.match(/<npcs\b[^>]*>/gi) || []).length === 1;
-    const cleaned = (single ? src.replace(/<npcs\b[^>]*>[\s\S]*?<\/npcs>/i, '') : src.slice(0, start))
-        .replace(/\n?```[a-z]*\s*$/i, '') // a code fence the block was wrapped in
-        .replace(/\n{3,}/g, '\n\n').trimEnd();
+    // A code fence the block was wrapped in goes with it, but only when nothing else is left inside the fence.
+    let cleaned;
+    if (single) {
+        const at = src.search(/<npcs\b[^>]*>[\s\S]*?<\/npcs>/i);
+        cleaned = dropEmptyFenceAt(src.replace(/<npcs\b[^>]*>[\s\S]*?<\/npcs>/i, ''), at);
+    } else {
+        cleaned = src.slice(0, start);
+        // The tail (with the fence's closing ```) was cut off: an opening ``` left with nothing after it goes too.
+        if ((cleaned.match(/```/g) || []).length % 2 === 1) cleaned = cleaned.replace(/\n?[ \t]*```[\w-]*\s*$/, '');
+    }
+    cleaned = cleaned.replace(/\n{3,}/g, '\n\n').trimEnd();
     const removed = single ? (src.match(/<npcs\b[^>]*>[\s\S]*?<\/npcs>/i)?.[0] ?? '') : src.slice(start);
 
     const tryParse = (raw, truncated, rescue = true) => {

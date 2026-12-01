@@ -4,7 +4,7 @@ import { MODULE } from '../constants.js';
 import { ctx, excludedNames } from '../core/context.js';
 import { newNpcFolder, registerFolder } from '../core/folders.js';
 import { pickColor } from '../core/npcs.js';
-import { outfitCatalog, runEntryHooks, transformEntries } from '../core/extHooks.js';
+import { outfitCatalog, pipe, runEntryHooks, transformEntries } from '../core/extHooks.js';
 import { customFields, fieldKey, fieldsFromEntry, mergeFieldValues } from '../core/fields.js';
 import { addToLibrary, allTemplates, claimingLibrary } from '../core/libraries.js';
 import { extensions, runtime } from '../core/runtime.js';
@@ -169,6 +169,13 @@ export async function processLastMessage() {
     if (!msg || msg.is_user || msg.is_system) return;
     const g = runtime.genCtx;
     if (g.idx !== undefined && g.idx !== idx) { runtime.genCtx = null; return; } // stale: belongs to an earlier message
+    // Sister extensions read and remove their own parts of the reply first (transformReply, API 17), e.g. a <phone> block,
+    // so NPC Book never mistakes their JSON for its tracker block.
+    const replyText = pipe('transformReply', msg.mes, { messageIndex: idx, swipeId: msg.swipe_id ?? 0, type: g.type });
+    if (typeof replyText === 'string' && replyText !== msg.mes) {
+        msg.mes = replyText;
+        if (Array.isArray(msg.swipes) && msg.swipe_id !== undefined) msg.swipes[msg.swipe_id] = replyText;
+    }
     const existing = snapOf(msg);
     // Speaker tags may only hold an id; data a model put in them is cut out (and kept as tracker entries below).
     const san = sanitizeSpeakerTags(msg.mes);

@@ -1,7 +1,7 @@
 // NPC Book — pure logic (no DOM / no SillyTavern imports). Testable in Node.
 // Greeting starting-cast block: parsing and applying intro overrides.
 
-import { matchBracket, stripTrailingCommas } from './json.js';
+import { extractJsonKey } from './json.js';
 import { applyClothing } from './outfit.js';
 import { normalizeSlot } from './slots.js';
 import { normalize } from './text.js';
@@ -20,45 +20,32 @@ export function castEntries(list) {
 }
 
 /**
- * Finds the starting-cast JSON block in a greeting:
+ * Finds the starting-cast "characters" key in a greeting:
  *   ```json
  *   {
  *     "characters": [
  *       {"id": "suzie", "posture": "sitting", "clothing": {"bottom-outer": "jeans"}},
  *       {"id": "tom"}
- *     ]
+ *     ],
+ *     "phone": { ... }
  *   }
  *   ```
- * `"characters"` must start a line (after an optional `{`). The block must be valid JSON and contain only "characters".
- * The surrounding braces and code fence are removed with it. On any error the greeting is left unchanged.
+ * Only NPC Book's own key ("characters" and its list) is removed. Other keys in the same block (a sister extension's
+ * "phone", a "location"...) are left in place for whoever reads them. When nothing else is in the block, the braces go
+ * too, and the code fence when nothing but whitespace and its "json" tag would be left inside it.
+ * `"characters"` must be a top-level key of the block, or start its own line. On any error the greeting is left unchanged.
  * Returns { found, entries: [{ref, overrides}], cleaned, error }.
  */
 export function extractCharacterList(text) {
     const src = String(text ?? '');
-    const re = /"characters"\s*:\s*\[/g;
-    let m;
-    while ((m = re.exec(src)) !== null) {
-        const lineStart = src.lastIndexOf('\n', m.index - 1) + 1;
-        if (!/^\s*\{?\s*$/.test(src.slice(lineStart, m.index))) continue;
-        const fail = (error) => ({ found: true, entries: [], cleaned: src, error });
-        const open = m.index + m[0].length - 1;
-        const close = matchBracket(src, open);
-        if (close < 0) return fail('unclosed [ in "characters"');
-        let start = m.index;
-        let end = close + 1;
-        const before = src.slice(0, start).match(/\{\s*$/);
-        const after = src.slice(end).match(/^\s*,?\s*\}/);
-        if (before && !after) return fail('the JSON block may only contain "characters"');
-        if (before && after) { start -= before[0].length; end += after[0].length; }
-        const fb = src.slice(0, start).match(/```[a-z]*\s*$/i);
-        const fa = src.slice(end).match(/^\s*```/);
-        if (fb && fa) { start -= fb[0].length; end += fa[0].length; }
-        let entries;
-        try { entries = castEntries(JSON.parse(stripTrailingCommas(src.slice(open, close + 1)))); } catch (e) { return fail(e?.message || String(e)); }
-        const cleaned = (src.slice(0, start) + src.slice(end)).replace(/\n{3,}/g, '\n\n').trim();
-        return { found: true, entries, cleaned, error: null };
-    }
-    return { found: false, entries: [], cleaned: src, error: null };
+    const ex = extractJsonKey(src, 'characters');
+    // Only a list is NPC Book's: "characters" holding anything else belongs to someone else and is left alone.
+    if (!ex.found || !/^\s*\[/.test(ex.raw)) return { found: false, entries: [], cleaned: src, error: null };
+    const fail = (error) => ({ found: true, entries: [], cleaned: src, error });
+    if (ex.error) return fail(/unclosed/.test(ex.error) ? 'unclosed [ in "characters"' : ex.error);
+    let entries;
+    try { entries = castEntries(ex.value); } catch (e) { return fail(e?.message || String(e)); }
+    return { found: true, entries, cleaned: ex.cleaned, error: null };
 }
 
 /**

@@ -9,7 +9,7 @@ import { customFields, customSections, fieldKey, fieldValue, sourceValue } from 
 import { allTemplates, anyTemplate, idTaken, libraryOf } from './core/libraries.js';
 import { clone, esc, indent, initials, xa, xt } from './core/utils.js';
 import { cloneScene } from './logic/instances.js';
-import { parseLenientJson } from './logic/json.js';
+import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseLenientJson } from './logic/json.js';
 import { resolveRef } from './logic/matching.js';
 import { applyClothing, exposureSummary, findItem, findItemLoose, makeItem, outfitBySlot, resolveOutfit, wearItem } from './logic/outfit.js';
 import { SLOTS, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots } from './logic/slots.js';
@@ -43,8 +43,12 @@ import { bindTabs } from './ui/tabs.js';
  *  13 added sections (new card sections next to Identity / Profile), derived fields (dependsOn + derive), getSections, getFieldValue.
  *  14 added sceneTabs: extra tabs on the scene cards (an NPC's and your own popover in the scene bar).
  *  15 added templateChanges and openTemplateSync (a card edited after its character joined this chat).
+ *  16 added util.extractJsonKey, util.dropEmptyFences, util.dropEmptyFenceAt. The greeting "characters" reader now removes
+ *     only its own key: other keys in the same JSON block stay for sister extensions, and the block / fence go only when empty.
+ *  17 added transformReply(text, { messageIndex, swipeId, type }): extensions read and remove their own parts of a reply
+ *     before NPC Book reads its tracker block.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 15;
+export const API_VERSION = 17;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -124,6 +128,7 @@ export function exposePublicApi() {
          *         onTrackerEntry?({kind, source, id, name, entry, data, isNew, instance?}) -> data | undefined,
          *         transformEntry?(entry, {source, messageIndex}) -> entry | null | undefined, entryKeys?: [string],
          *         transformInstructions?(text, info) -> text, transformScene?(text, info) -> text,
+         *         transformReply?(text, {messageIndex, swipeId, type}) -> text,
          *         sceneButton?: { icon() -> 'fa-…', title() -> string, active?() -> bool, onClick(anchorEl) },
          *         fields?: [{ name, place?: 'root'|'identity'|'profile'|<section id>, before?, after?, type?: 'string'|'number'|'boolean', prompt?, key?, placeholder?, instruction?, dependsOn?, derive? }],
          *         sections?: [{ id, label, hint?, before?, after?, prompt? }] }
@@ -232,7 +237,7 @@ export function exposePublicApi() {
         openSheet,
         openPersonaCharacter,
         saveSettings: save,
-        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson },
+        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt },
         /** Clothing model shared by the paperdoll, the tracker and sister extensions (items: {id, name, slots, condition?, note?}). */
         clothing: { SLOTS, SLOT_LABEL, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots, findItem, findItemLoose, makeItem, wearItem, outfitBySlot, resolveOutfit, applyClothing, exposureSummary },
         /** NPC Book's UI building blocks, so sister extensions look the same without copying them. */

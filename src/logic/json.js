@@ -178,3 +178,134 @@ export function matchBracket(s, open) {
     }
     return -1;
 }
+
+/** End (exclusive) of the JSON value that starts at `i`: an object, array, string or bare word / number. -1 when it is not closed. */
+function jsonValueEnd(s, i) {
+    const ch = s[i];
+    if (ch === '{' || ch === '[') { const close = matchBracket(s, i); return close < 0 ? -1 : close + 1; }
+    if (ch === '"') {
+        for (let j = i + 1; j < s.length; j++) {
+            if (s[j] === '\\') { j++; continue; }
+            if (s[j] === '"') return j + 1;
+        }
+        return -1;
+    }
+    const v = /^[^,}\]\r\n]*/.exec(s.slice(i))[0].trimEnd();
+    return v ? i + v.length : -1;
+}
+
+/** The `{` of the object that holds the key at `at` as one of its own (top-level) keys, or -1. */
+function parentObjectOf(s, at) {
+    for (let b = s.lastIndexOf('{', at - 1); b >= 0; b = b > 0 ? s.lastIndexOf('{', b - 1) : -1) {
+        let depth = 0;
+        let inStr = false;
+        let closed = false;
+        for (let i = b; i < at; i++) {
+            const ch = s[i];
+            if (inStr) { if (ch === '\\') i++; else if (ch === '"') inStr = false; continue; }
+            if (ch === '"') { inStr = true; continue; }
+            if (ch === '{' || ch === '[') depth++;
+            else if (ch === '}' || ch === ']') { depth--; if (depth <= 0) { closed = true; break; } }
+        }
+        if (!closed && !inStr && depth === 1) return b;
+        if (!closed && !inStr && depth > 1) return -1; // the key sits deeper inside a nested object / array
+    }
+    return -1;
+}
+
+/**
+ * Removes a code fence around position `at` when nothing but whitespace (and the fence's language tag, such as "json") is
+ * left between its two ``` marks. Returns the new text.
+ */
+export function dropEmptyFenceAt(text, at) {
+    const s = String(text ?? '');
+    const before = s.slice(0, at);
+    const after = s.slice(at);
+    const fb = before.match(/(?:^|\n)[ \t]*```[\w-]*[ \t]*\s*$/);
+    const fa = after.match(/^\s*```[ \t]*(?=\r?\n|$)/);
+    if (!fb || !fa) return s;
+    const keepNl = fb[0].startsWith('\n') ? '\n' : '';
+    return before.slice(0, before.length - fb[0].length) + keepNl + after.slice(fa[0].length);
+}
+
+/** Removes every code fence that holds nothing but whitespace (```json + blank lines + ```). */
+export function dropEmptyFences(text) {
+    return String(text ?? '').replace(/(^|\n)[ \t]*```[\w-]*[ \t]*(?:\r?\n[ \t]*)*```[ \t]*(?=\r?\n|$)/g, '$1');
+}
+
+/**
+ * Finds one top-level key of a JSON object written in a message (usually a ```json fenced block) and removes ONLY that
+ * key and its value from the text. Other keys in the same object stay where they are. When the object is left empty it is
+ * removed, and then its code fence too when nothing but whitespace / the language tag remains inside it.
+ *
+ *   ```json                                  ```json
+ *   {                                        {
+ *     "characters": [{"id": "lily"}],   →      "location": "Cafe"
+ *     "location": "Cafe"                     }
+ *   }                                        ```
+ *   ```
+ *
+ * The key must be a top-level key of an object that is not itself a value of another key, or start its own line
+ * (`"characters": [...]` without braces). Returns { found, raw, value, error, cleaned }: `raw` is the value's text,
+ * `value` the parsed value (undefined when it is not valid JSON, `error` then says why), `cleaned` the text without the key.
+ * When the value is not closed, `cleaned` is the text unchanged.
+ */
+export function extractJsonKey(text, key) {
+    const src = String(text ?? '');
+    const esc = String(key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`"${esc}"\\s*:\\s*`, 'g');
+    let m;
+    while ((m = re.exec(src)) !== null) {
+        const keyAt = m.index;
+        const valAt = keyAt + m[0].length;
+        const parent = parentObjectOf(src, keyAt);
+        if (parent >= 0) {
+            const prev = src.slice(0, parent).match(/(\S)\s*$/)?.[1];
+            if (prev === ':' || prev === '[') continue; // the object is a value inside other JSON
+        } else {
+            const lineStart = src.lastIndexOf('\n', keyAt - 1) + 1;
+            if (!/^\s*$/.test(src.slice(lineStart, keyAt))) continue;
+        }
+        const end = jsonValueEnd(src, valAt);
+        if (end < 0) return { found: true, raw: src.slice(valAt), value: undefined, error: `unclosed value for "${key}"`, cleaned: src };
+        const raw = src.slice(valAt, end);
+        let value;
+        let error = null;
+        try { value = JSON.parse(stripTrailingCommas(raw)); } catch (e) { error = e?.message || String(e); }
+
+        // Cut the key out, with one comma next to it, keeping the other keys' layout.
+        let cutA = keyAt;
+        let cutB = end;
+        const lineStart = src.lastIndexOf('\n', keyAt - 1) + 1;
+        const ownLine = /^[ \t]*$/.test(src.slice(lineStart, keyAt));
+        const next = /^\s*,[ \t]*(\r?\n)?/.exec(src.slice(end));
+        const prevComma = /,\s*$/.exec(src.slice(parent >= 0 ? parent + 1 : 0, keyAt));
+        if (next) {
+            cutB = end + next[0].length;
+            if (ownLine && next[1]) cutA = lineStart;
+        } else if (prevComma) {
+            cutA = keyAt - prevComma[0].length;
+        } else if (ownLine) {
+            cutA = lineStart;
+            const nl = /^[ \t]*\r?\n/.exec(src.slice(end));
+            if (nl) cutB = end + nl[0].length;
+        }
+        let out = src.slice(0, cutA) + src.slice(cutB);
+        let at = cutA;
+
+        // An object with nothing left in it goes too, and then a fence with nothing left in it.
+        if (parent >= 0) {
+            const close = matchBracket(out, parent);
+            if (close > parent && /^\s*$/.test(out.slice(parent + 1, close))) {
+                out = out.slice(0, parent) + out.slice(close + 1);
+                at = parent;
+                out = dropEmptyFenceAt(out, at);
+            }
+        } else {
+            out = dropEmptyFenceAt(out, at);
+        }
+        const cleaned = out.replace(/\n{3,}/g, '\n\n').trim();
+        return { found: true, raw, value, error, cleaned };
+    }
+    return { found: false, raw: '', value: undefined, error: null, cleaned: src };
+}
