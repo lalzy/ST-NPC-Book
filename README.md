@@ -17,7 +17,7 @@ To prevent LLM Hallucination drift (User is standing, hair swaying in the wind, 
 - Set starting cast in greetings (with per-greeting overrides).
 - Export/import of characters
 - LLM assisted Generation of character fields (if desired).
-- Extendable: stat sheets, wardrobes, relationships or your own fields come as sister extensions (see below).
+- Extendable: See [Sister extensions](#existing-sister-extensions) below for some that's been made.
 
 ## Install
 In SillyTavern, open **Extensions** (the stacked-cubes icon) → **Install extension**, paste this link and install:
@@ -112,12 +112,18 @@ NPC Book can be extended by other extensions without forking it: stat sheets for
 See **[EXTENDING.md](EXTENDING.md)** for the full guide and API, and [`examples/`](examples/) for two small, commented sister extensions (an occupation tracker and a simple stat sheet) to copy from.
 
 
-## Existing sister extensions:
+## Existing sister extensions
 - [Wardrobe](https://github.com/lalzy/ST-NPC-Book-wardrobe): each NPC and your persona owns a wardrobe; outfits are limited to it, it is sent to the AI, new NPCs get one, and ✨ Generate fills it.
+
 - [Relationships](https://github.com/lalzy/ST-NPC-Book-relationships): who knows whom and how they feel, with a web/tree view; tracked per chat by the AI.
-- [Character Stat-sheet](https://github.com/lalzy/ST-NPCBook-Character-Sheets): designed primarily for Gurps (but with rules etc stripped out, so should be mostly generic-capable).
 
+- [Phone](https://github.com/lalzy/ST-NPCBook-Phone): Adds a separate phone-Chat (see the extension itself for details).
 
+- [Character (stat) sheet](https://github.com/lalzy/ST-NPCBook-Character-Sheets): designed primarily for Gurps (but with rules etc stripped out, so should be mostly generic-capable).
+
+- [Combat Mode](https://github.com/lalzy/ST-NPCBook-Combat-mode): Adds a turn-based combat mode as a separate mode ontop of ST. Combat is handled mechanically, while LLM make the tactical decisions (for it's characters, user handles both for their characters).
+
+- [Progression](https://github.com/lalzy/ST-NPCBook-Progression): Adds a leveling system (requires Character sheet).
 
 ## All JSON parameters
 
