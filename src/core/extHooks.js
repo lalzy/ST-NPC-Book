@@ -112,3 +112,13 @@ export function sheetSaved(ext, part, info) {
     if (typeof ext?.[part]?.onSave !== 'function') return;
     try { ext[part].onSave(info); } catch (e) { console.warn(`[NPC Book] extension ${ext.id} ${part}.onSave failed`, e); }
 }
+
+/**
+ * The label of an extension's sheet button (sheetLabel). A function gets { instance?, template?, data } (the character's
+ * data of that extension, null when none) and returns the label, so it can show a count (API 18).
+ */
+export function sheetLabelOf(ext, info = {}) {
+    const fallback = `${ext?.cardTab?.label || ext?.id} sheet`;
+    if (typeof ext?.sheetLabel !== 'function') return ext?.sheetLabel || fallback;
+    try { return String(ext.sheetLabel(info) || '') || fallback; } catch (e) { console.warn(`[NPC Book] extension ${ext.id} sheetLabel failed`, e); return fallback; }
+}

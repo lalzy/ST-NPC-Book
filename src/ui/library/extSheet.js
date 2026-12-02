@@ -1,7 +1,7 @@
 // Popup for a sister-extension sheet (e.g. a stat sheet) of an NPC card.
 
 import { ctx } from '../../core/context.js';
-import { sheetSaved } from '../../core/extHooks.js';
+import { sheetLabelOf, sheetSaved } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
 import { lib, save } from '../../core/settings.js';
 import { clone, esc } from '../../core/utils.js';
@@ -29,5 +29,5 @@ export async function openTemplateExtSheet(id, extId) {
     sheetSaved(x, 'cardTab', { id, scope: 'template', data });
     updateAutoInjection();
     if ($('#npcb_library').is(':visible') && libState.selected === id) selectTemplate(id, false, `ext:${extId}`);
-    toastr.success(`Saved ${t.name}'s ${x.sheetLabel || `${x.cardTab.label || x.id} sheet`}.`, 'NPC Book');
+    toastr.success(`Saved ${t.name}'s ${sheetLabelOf(x, { template: t, data })}.`, 'NPC Book');
 }

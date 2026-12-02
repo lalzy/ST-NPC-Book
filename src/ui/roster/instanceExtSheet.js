@@ -1,7 +1,7 @@
 // Popup for a sister-extension sheet (e.g. a stat sheet) of an NPC instance in the open chat. Save writes to the instance only.
 
 import { ctx } from '../../core/context.js';
-import { sheetSaved } from '../../core/extHooks.js';
+import { sheetLabelOf, sheetSaved } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
 import { clone, esc } from '../../core/utils.js';
 import { cloneScene } from '../../logic/instances.js';
@@ -25,5 +25,5 @@ export async function openInstanceExtSheet(id, extId) {
     target.ext[extId] = data;
     writeCurrentScene(scene);
     sheetSaved(x, 'cardTab', { id, scope: 'instance', data });
-    toastr.success(`Saved ${inst.name}'s ${x.sheetLabel || `${x.cardTab.label || x.id} sheet`} for this chat.`, 'NPC Book');
+    toastr.success(`Saved ${inst.name}'s ${sheetLabelOf(x, { instance: inst, data })} for this chat.`, 'NPC Book');
 }

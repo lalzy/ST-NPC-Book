@@ -8,7 +8,7 @@ import { lib, save, settings } from './core/settings.js';
 import { customFields, customSections, fieldKey, fieldValue, sourceValue } from './core/fields.js';
 import { allTemplates, anyTemplate, idTaken, libraryOf } from './core/libraries.js';
 import { clone, esc, indent, initials, xa, xt } from './core/utils.js';
-import { cloneScene } from './logic/instances.js';
+import { cloneScene, templateFingerprints } from './logic/instances.js';
 import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseLenientJson } from './logic/json.js';
 import { resolveRef } from './logic/matching.js';
 import { applyClothing, exposureSummary, findItem, findItemLoose, makeItem, outfitBySlot, resolveOutfit, wearItem } from './logic/outfit.js';
@@ -47,8 +47,10 @@ import { bindTabs } from './ui/tabs.js';
  *     only its own key: other keys in the same JSON block stay for sister extensions, and the block / fence go only when empty.
  *  17 added transformReply(text, { messageIndex, swipeId, type }): extensions read and remove their own parts of a reply
  *     before NPC Book reads its tracker block.
+ *  18 added pushExtToTemplate (a chat character's extension data copied up to its card; templateLibrary.putExt for
+ *     extension libraries) and sheetLabel as a function ({ instance?, template?, data }) -> label.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 17;
+export const API_VERSION = 18;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -110,6 +112,42 @@ function setExtData(ref, extId, data, { scope = 'instance' } = {}) {
     if (!inst) return false;
     inst.ext = { ...(inst.ext || {}), [extId]: value };
     writeCurrentScene(scene);
+    return true;
+}
+
+/**
+ * Copy one extension's data of a chat character up to its card (the template it was made from), the other way round
+ * from the template sync. `data` (default: the character's own) is also stored on the character, and the card's new
+ * state counts as seen, so it does not show as a template change. NPC Library cards are written here; a card in an
+ * extension library through its templateLibrary.putExt(id, extId, data). Returns true when written. API 18.
+ */
+function pushExtToTemplate(ref, extId, data) {
+    if (!extId) throw new Error('pushExtToTemplate: extId required');
+    if (!hasChat()) return false;
+    const inst = findInstance(ref);
+    if (!inst) return false;
+    const tid = inst.instanceOf ?? inst.id;
+    const value = clone(data === undefined ? inst.ext?.[extId] ?? null : data);
+    const own = lib()[tid];
+    if (own) {
+        own.ext = { ...(own.ext || {}), [extId]: value };
+        save();
+    } else {
+        const holder = libraryOf(tid);
+        if (typeof holder?.templateLibrary?.putExt !== 'function') return false;
+        holder.templateLibrary.putExt(tid, extId, clone(value));
+    }
+    const card = anyTemplate(tid);
+    const scene = cloneScene(currentScene());
+    const target = findInstance(inst.id, scene);
+    if (!target || !card) return false;
+    target.ext = { ...(target.ext || {}), [extId]: value };
+    const key = `ext:${extId}`;
+    const fp = templateFingerprints(card);
+    target.templateSync = { ...(target.templateSync || {}) };
+    if (fp[key] !== undefined) target.templateSync[key] = fp[key]; else delete target.templateSync[key];
+    writeCurrentScene(scene);
+    updateAutoInjection();
     return true;
 }
 
@@ -226,6 +264,7 @@ export function exposePublicApi() {
         getUser: () => (hasChat() ? clone(currentUser()) : null),
         getExtData,
         setExtData,
+        pushExtToTemplate,
         /** Rebuild the injected prompts (after your sceneXml / instructions / placeholders would give different text). */
         refreshPrompts: () => updateAutoInjection(),
         /** The open chat's scene as stored now: { instances: {id: instance}, active: [id] } (read only), or null. */

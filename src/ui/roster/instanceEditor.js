@@ -1,6 +1,6 @@
 // Popover editor for one NPC instance of the chat: live state and outfit, plus buttons for sister-extension sheets.
 
-import { outfitCatalog, sheetSaved } from '../../core/extHooks.js';
+import { outfitCatalog, sheetLabelOf, sheetSaved } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
 import { settings } from '../../core/settings.js';
 import { clone, esc } from '../../core/utils.js';
@@ -59,7 +59,7 @@ export function openInstanceEditor(id, anchor) {
             ${changes.length ? `<div class="menu_button npcb-i-sync" title="The template card changed: ${esc(changes.map(syncGroupLabel).join(', '))}. Click to pick what to copy into this chat."><i class="fa-solid fa-rotate"></i> Sync</div>` : ''}
             <div class="menu_button npcb-i-remove redWarningBG"><i class="fa-solid fa-user-minus"></i> Remove</div>
         </div>
-        <div class="npcb-row">${[...extensions.values()].filter(x => x.cardTab && !x.chatTab).map(x => `<div class="menu_button npcb-i-ext" data-ext="${esc(x.id)}"><i class="fa-solid ${esc(x.personaSheet?.icon || x.cardTab.icon || 'fa-table-list')}"></i> ${esc(x.sheetLabel || `${x.cardTab.label || x.id} sheet`)}</div>`).join('')}</div>
+        <div class="npcb-row">${[...extensions.values()].filter(x => x.cardTab && !x.chatTab).map(x => `<div class="menu_button npcb-i-ext" data-ext="${esc(x.id)}"><i class="fa-solid ${esc(x.personaSheet?.icon || x.cardTab.icon || 'fa-table-list')}"></i> ${esc(sheetLabelOf(x, { instance: inst, data: inst.ext?.[x.id] ?? null }))}</div>`).join('')}</div>
     </div>`);
     pop.on('click', e => e.stopPropagation());
     // Click the portrait: view / replace / crop / regenerate / remove this instance's portrait.
