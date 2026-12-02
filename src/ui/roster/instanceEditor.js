@@ -1,6 +1,6 @@
 // Popover editor for one NPC instance of the chat: live state and outfit, plus buttons for sister-extension sheets.
 
-import { outfitCatalog, sheetLabelOf, sheetSaved } from '../../core/extHooks.js';
+import { callExt, extsWith, outfitCatalog, sheetLabelOf, sheetSaved } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
 import { settings } from '../../core/settings.js';
 import { clone, esc } from '../../core/utils.js';
@@ -10,7 +10,7 @@ import { currentScene, removeFromScene, writeCurrentScene } from '../../scene/ro
 import { avatarHtml } from '../avatar.js';
 import { openInstancePortraitMenuFor } from '../instancePortrait.js';
 import { closePopovers, placePopover } from '../popover.js';
-import { bindTabs } from '../tabs.js';
+import { bindTabs, tabHeadHtml } from '../tabs.js';
 import { mountPaperdoll } from '../wardrobe/paperdoll.js';
 import { openInstanceCard } from './instanceCard.js';
 import { openInstanceExtSheet } from './instanceExtSheet.js';
@@ -40,11 +40,15 @@ export function openInstanceEditor(id, anchor) {
     for (const { x } of sceneExt) if (draftExt[x.id] === undefined) draftExt[x.id] = draftOf(x, inst.ext?.[x.id]);
     const savedExt = [...new Set([...extTabs, ...sceneExt.map(e => e.x)])];
     const st = sceneTabsHtml(sceneExt);
+    // Sister extensions' additions to the head (cardHead, API 19), e.g. a bar showing how this NPC feels about you.
+    const heads = extsWith('cardHead').map(x => callExt(x, 'cardHead', { kind: 'char', id, instance: inst, data: inst.ext?.[x.id] ?? null }))
+        .filter(h => typeof h === 'string' && h);
     const pop = $(`<div class="npcb-popover npcb-inst" data-npcb-inst="${esc(id)}">
         <div class="npcb-inst-head">${avatarHtml(t, name, 'npcb-ava-md')}
             <div><b>${esc(name)}</b><br><small class="npcb-dim">${esc(id)}</small></div>
+            ${heads.length ? `<div class="npcb-inst-head-ext">${heads.join('')}</div>` : ''}
         </div>
-        <div class="npcb-tabs"><div class="npcb-tab active" data-tab="state">State</div><div class="npcb-tab" data-tab="outfit">Outfit</div>${extTabs.map(x => `<div class="npcb-tab" data-tab="ext:${esc(x.id)}">${esc(chatTabOf(x).label || x.cardTab.label || x.id)}</div>`).join('')}${st.heads}</div>
+        <div class="npcb-tabs"><div class="npcb-tab active" data-tab="state">State</div><div class="npcb-tab" data-tab="outfit">Outfit</div>${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: chatTabOf(x).label || x.cardTab.label || x.id, icon: chatTabOf(x).icon || x.cardTab.icon, iconOnly: !!(chatTabOf(x).iconOnly ?? x.cardTab.iconOnly) })).join('')}${st.heads}</div>
         <div class="npcb-tabpane" data-pane="state">
         <label>Current posture<select class="text_pole npcb-i-posture">${opts(s.postures, inst.posture)}</select></label>
         <label>Current state<select class="text_pole npcb-i-state">${opts(s.states, inst.state)}</select></label>

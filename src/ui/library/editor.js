@@ -20,7 +20,7 @@ import { renderAssist } from '../assist/assistPanel.js';
 import { resetAssistFor } from '../assist/assistState.js';
 import { avatarHtml } from '../avatar.js';
 import { renderRoster } from '../roster/rosterBar.js';
-import { bindTabs } from '../tabs.js';
+import { bindTabs, tabHeadHtml } from '../tabs.js';
 import { mountPaperdoll } from '../wardrobe/paperdoll.js';
 import { mountDialogueExamples } from './dialogueExamples.js';
 import { exportNpcs } from './importExport.js';
@@ -83,7 +83,7 @@ export function selectTemplate(id, isNew = false, tab = 'card') {
         ${withFields([], sec.id)}
       </div>` })).map(x => x.html).join('\n      ');
     ed.html(`
-      <div class="npcb-tabs"><div class="npcb-tab ${tab === 'card' ? 'active' : ''}" data-tab="card">Card</div><div class="npcb-tab ${tab === 'outfit' ? 'active' : ''}" data-tab="outfit">Outfit</div>${extTabs.map(x => `<div class="npcb-tab ${tab === `ext:${x.id}` ? 'active' : ''}" data-tab="ext:${esc(x.id)}">${esc(x.cardTab.label || x.id)}</div>`).join('')}</div>
+      <div class="npcb-tabs"><div class="npcb-tab ${tab === 'card' ? 'active' : ''}" data-tab="card">Card</div><div class="npcb-tab ${tab === 'outfit' ? 'active' : ''}" data-tab="outfit">Outfit</div>${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: x.cardTab.label || x.id, icon: x.cardTab.icon, iconOnly: !!x.cardTab.iconOnly, active: tab === `ext:${x.id}` })).join('')}</div>
       <div class="npcb-tabpane" data-pane="card" ${tab === 'card' ? '' : 'style="display:none"'}>
       <div class="npcb-ed-top">
         <div class="npcb-ed-portrait" title="Click to set portrait">${avatarHtml(t, t.name || '?', 'npcb-ava-lg')}</div>

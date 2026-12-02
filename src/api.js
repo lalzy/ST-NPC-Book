@@ -49,12 +49,14 @@ import { bindTabs } from './ui/tabs.js';
  *     before NPC Book reads its tracker block.
  *  18 added pushExtToTemplate (a chat character's extension data copied up to its card; templateLibrary.putExt for
  *     extension libraries) and sheetLabel as a function ({ instance?, template?, data }) -> label.
+ *  19 added iconOnly tabs (cardTab, chatTab, sceneTabs) and cardHead({ kind, id, instance, data }) -> html: additions to
+ *     the head of a chat NPC's scene card.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 18;
+export const API_VERSION = 19;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
-    if (scope === 'persona' || scope === 'user') return openPersonaCharacter(`ext:${extId}`);
+    if (scope === 'persona' || scope === 'user') return openPersonaCharacter(`ext:${extId}`, { scope });
     if (scope === 'template') { const id = resolveRef(ref, lib()); return id ? openTemplateExtSheet(id, extId) : undefined; }
     const inst = hasChat() ? findInstance(ref) : null;
     return inst ? openInstanceExtSheet(inst.id, extId) : undefined;

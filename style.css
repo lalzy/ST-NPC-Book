@@ -36,6 +36,7 @@
 .npcb-popover { position: fixed; z-index: 10000; width: 300px; max-width: calc(100vw - 16px); max-height: 70vh; overflow: auto; padding: 10px; border-radius: 10px; background: var(--SmartThemeBlurTintColor); border: 1px solid var(--SmartThemeBorderColor); backdrop-filter: blur(var(--SmartThemeBlurStrength)); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); display: flex; flex-direction: column; gap: 6px; }
 .npcb-popover label { display: flex; flex-direction: column; font-size: .85em; gap: 2px; }
 .npcb-inst-head { display: flex; gap: 8px; align-items: center; }
+.npcb-inst-head-ext { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 .npcb-picker-list { display: flex; flex-direction: column; gap: 2px; max-height: 45vh; overflow: auto; }
 .npcb-picker-item { display: flex; gap: 8px; align-items: center; padding: 4px; border-radius: 8px; cursor: pointer; }
 .npcb-picker-item:hover { background: rgba(255, 255, 255, .08); }

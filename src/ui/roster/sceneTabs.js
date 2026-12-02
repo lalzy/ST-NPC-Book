@@ -4,6 +4,7 @@
 
 import { extensions } from '../../core/runtime.js';
 import { clone, esc } from '../../core/utils.js';
+import { tabHeadHtml } from '../tabs.js';
 
 /** One extension's scene tabs for this kind of card ('char' | 'user'), normalized. */
 export function sceneTabsOf(x, kind) {
@@ -20,7 +21,7 @@ export const sceneTabExtensions = (kind) => [...extensions.values()].map(x => ({
 export function sceneTabsHtml(list) {
     const tabs = list.flatMap(e => e.tabs);
     return {
-        heads: tabs.map(t => `<div class="npcb-tab" data-tab="${esc(t.key)}">${t.icon ? `<i class="fa-solid ${esc(t.icon)}"></i> ` : ''}${esc(t.label || t.id || 'Tab')}</div>`).join(''),
+        heads: tabs.map(t => tabHeadHtml(t.key, { label: t.label || t.id || 'Tab', icon: t.icon, iconOnly: !!t.iconOnly })).join(''),
         panes: tabs.map(t => `<div class="npcb-tabpane" data-pane="${esc(t.key)}" style="display:none"><div class="npcb-ext-host" data-scene-tab="${esc(t.key)}"></div></div>`).join(''),
     };
 }
