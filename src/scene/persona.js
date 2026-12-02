@@ -23,8 +23,7 @@ function freshUser(prev) {
 }
 /**
  * Make a stored user state usable for the current persona.
- * An empty outfit that was never deliberately set ("dressed" false/missing) falls back to the starting outfit,
- * so chats saved before the persona's wardrobe existed don't report "nothing".
+ * An empty outfit that was never deliberately set ("dressed" false/missing) falls back to the starting outfit.
  */
 export function adaptUser(u) {
     if (!u || u.persona !== personaKey()) return freshUser(u);
@@ -64,5 +63,5 @@ export function promptUser() {
 export function personaDescription() {
     const c = ctx();
     const raw = c.powerUserSettings?.persona_description || '';
-    try { return c.substituteParams ? c.substituteParams(raw) : raw; } catch { return raw; }
+    return c.substituteParams(raw);
 }
