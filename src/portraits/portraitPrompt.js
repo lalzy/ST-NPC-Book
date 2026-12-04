@@ -1,6 +1,7 @@
 // Portrait prompt building (template or LLM-written tag line).
 
 import { ctx } from '../core/context.js';
+import { traitsOf } from '../core/lockedTraits.js';
 import { profileOf, traitSummary } from '../core/npcs.js';
 import { settings } from '../core/settings.js';
 import { resolveOutfit, startingOutfit } from '../logic/outfit.js';
@@ -19,7 +20,8 @@ function portraitData(t) {
     const inst = t.instanceOf ? t : null;
     const outfit = inst ? resolveOutfit(inst.outfit) : startingOutfit(t);
     const wearing = outfit.map(w => `${w.name}${w.condition && w.condition !== s.conditions[0] ? ` (${w.condition})` : ''}`).join(', ');
-    const labeled = settings().traitKeys.map(k => (t.traits?.[k] ? `${k}: ${t.traits[k]}` : null)).filter(Boolean).join('; ');
+    const traits = traitsOf(t, inst ? 'instance' : 'template');
+    const labeled = settings().traitKeys.map(k => (traits[k] ? `${k}: ${traits[k]}` : null)).filter(Boolean).join('; ');
     return {
         name: t.name,
         identity: labeled,

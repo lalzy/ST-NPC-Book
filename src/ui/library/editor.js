@@ -5,10 +5,11 @@ import { HEX_RE } from '../../constants.js';
 import { ctx, hasChat } from '../../core/context.js';
 import { allFolders, normFolder, registerFolder } from '../../core/folders.js';
 import { pickColor } from '../../core/npcs.js';
-import { outfitCatalog, sheetSaved } from '../../core/extHooks.js';
+import { newNpcBlock, outfitCatalog, sheetSaved } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
 import { lib, save, settings } from '../../core/settings.js';
 import { idTaken, libraryOf } from '../../core/libraries.js';
+import { lockedTraits } from '../../core/lockedTraits.js';
 import { clone, esc } from '../../core/utils.js';
 import { cropImageUrl, readFileAsDataUrl, uploadPortrait } from '../../images/imageTools.js';
 import { startingOutfit } from '../../logic/outfit.js';
@@ -20,6 +21,7 @@ import { renderAssist } from '../assist/assistPanel.js';
 import { resetAssistFor } from '../assist/assistState.js';
 import { avatarHtml } from '../avatar.js';
 import { renderRoster } from '../roster/rosterBar.js';
+import { traitInputHtml } from '../traitInput.js';
 import { bindTabs, tabHeadHtml } from '../tabs.js';
 import { mountPaperdoll } from '../wardrobe/paperdoll.js';
 import { mountDialogueExamples } from './dialogueExamples.js';
@@ -30,6 +32,8 @@ import { openPortraitMenu, openServerImagePicker } from './portraitPicker.js';
 import { libState } from './state.js';
 
 export function selectTemplate(id, isNew = false, tab = 'card') {
+    // a new NPC by hand: an extension may forbid it for now (API 23, newNpcBlocked)
+    if (isNew) { const why = newNpcBlock(); if (why) { toastr.warning(why, 'NPC Book'); isNew = false; id = null; } }
     resetAssistFor(isNew ? '__new__' : id);
     libState.isNew = isNew;
     libState.selected = isNew ? null : id;
@@ -40,10 +44,12 @@ export function selectTemplate(id, isNew = false, tab = 'card') {
     const t = isNew ? { id: '', name: '', portrait: '', description: '', details: '', traits: {}, color: pickColor(), folder: libState.newFolder } : lib()[id];
     if (!t) { ed.html('<div class="npcb-empty">Select or create an NPC.</div>'); return; }
     const s = settings();
-    const traitKeys = [...new Set([...s.traitKeys, ...Object.keys(t.traits || {})])];
     const present = hasChat() && !isNew && currentRoster().some(i => i.id === t.id);
     libState.draftOutfit = startingOutfit(t);
     libState.draftExt = clone(t.ext || {});
+    // A trait a sister extension locks (API 20) shows its value read-only.
+    const locked = lockedTraits(t, 'template', libState.draftExt);
+    const traitKeys = [...new Set([...s.traitKeys, ...Object.keys(t.traits || {}), ...Object.keys(locked)])];
     libState.draftDialogue = clone(t.dialogue || []);
     const extTabs = [...extensions.values()].filter(x => x.cardTab);
     // Sister extensions' fields (API 12) are placed among each section's own fields, at their before/after anchors.
@@ -61,7 +67,7 @@ export function selectTemplate(id, isNew = false, tab = 'card') {
               <span class="npcb-color-preview" style="color:${HEX_RE.test(t.color || '') ? t.color : 'inherit'}">"Sample line."</span>
             </div></label>` },
     ], 'root');
-    const identityHtml = withFields(traitKeys.map(k => ({ key: k, html: `<label>${esc(k)}<input class="text_pole npcb-ed-trait" data-key="${esc(k)}" value="${esc(t.traits?.[k] ?? '')}"></label>` })), 'identity');
+    const identityHtml = withFields(traitKeys.map(k => ({ key: k, html: traitInputHtml('npcb-ed-trait', k, t.traits?.[k], locked) })), 'identity');
     const profileHtml = withFields([
         { key: 'height', html: `<label>Height<input class="text_pole npcb-ed-height" value="${esc(t.height ?? '')}" placeholder="e.g. 170 cm, tall"></label>` },
         { key: 'pronouns', html: `<label>Pronouns<input class="text_pole npcb-ed-pronouns" value="${esc(String(t.pronouns ?? '').trim() || defaultPronouns(t.traits?.gender))}" data-auto="${String(t.pronouns ?? '').trim() ? '0' : '1'}" placeholder="he/him, she/her, they/them"></label>` },
@@ -232,6 +238,7 @@ export function selectTemplate(id, isNew = false, tab = 'card') {
 function editorCard(ed, t) {
     const traits = {};
     ed.find('.npcb-ed-trait').each((_, el) => { traits[$(el).data('key')] = String($(el).val() ?? '').trim(); });
+    Object.assign(traits, lockedTraits({ ...t, traits }, 'template', libState.draftExt));
     const ext = clone(libState.draftExt || {});
     readFieldInputs(ed.find('.npcb-tabpane[data-pane="card"]'), ext);
     return {
@@ -275,6 +282,7 @@ async function saveTemplateFromEditor(t, isNew) {
     readFieldInputs(ed.find('.npcb-tabpane[data-pane="card"]'), libState.draftExt);
     const traits = {};
     ed.find('.npcb-ed-trait').each((_, el) => { traits[$(el).data('key')] = String($(el).val() ?? '').trim(); });
+    Object.assign(traits, lockedTraits({ ...t, traits }, 'template', libState.draftExt));
     let portrait = t.portrait || '';
     if (libState.draftPortrait === '') portrait = '';
     else if (libState.draftPortrait && !String(libState.draftPortrait).startsWith('data:')) portrait = libState.draftPortrait;
@@ -307,4 +315,23 @@ async function saveTemplateFromEditor(t, isNew) {
     // Templates are blueprints: chats that already have an instance of this NPC keep their own copy.
     selectTemplate(id, false, String(ed.find('.npcb-tab.active').data('tab') || 'card'));
     renderRoster();
+}
+
+/**
+ * Show the open editor's Identity traits as sister extensions lock them now (API 20), from the card's unsaved
+ * extension data: a trait an extension starts locking turns read-only with its value; one it stops locking is
+ * editable again. Other unsaved input stays.
+ */
+export function refreshTraitLocks() {
+    const ed = $('#npcb_library .npcb-lib-editor');
+    if (!ed.length || !$('#npcb_library').is(':visible')) return;
+    const t = libState.isNew ? { traits: {} } : lib()[libState.selected];
+    if (!t) return;
+    const locked = lockedTraits(t, 'template', libState.draftExt);
+    ed.find('.npcb-ed-trait').each((_, el) => {
+        const key = String($(el).data('key'));
+        const now = String($(el).val() ?? '');
+        const html = traitInputHtml('npcb-ed-trait', key, el.disabled ? (t.traits?.[key] ?? '') : now, locked);
+        $(el).closest('label').replaceWith(html);
+    });
 }

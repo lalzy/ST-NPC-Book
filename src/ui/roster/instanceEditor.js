@@ -16,6 +16,8 @@ import { openInstanceCard } from './instanceCard.js';
 import { openInstanceExtSheet } from './instanceExtSheet.js';
 import { openTemplateSync, pendingTemplateChanges, syncGroupLabel } from './templateSync.js';
 import { draftOf, renderSceneTabs, sceneTabByKey, sceneTabExtensions, sceneTabsHtml } from './sceneTabs.js';
+import { lockedTraits } from '../../core/lockedTraits.js';
+import { lockedStateHtml } from '../traitInput.js';
 
 export function openInstanceEditor(id, anchor) {
     closePopovers();
@@ -48,8 +50,9 @@ export function openInstanceEditor(id, anchor) {
             <div><b>${esc(name)}</b><br><small class="npcb-dim">${esc(id)}</small></div>
             ${heads.length ? `<div class="npcb-inst-head-ext">${heads.join('')}</div>` : ''}
         </div>
-        <div class="npcb-tabs"><div class="npcb-tab active" data-tab="state">State</div><div class="npcb-tab" data-tab="outfit">Outfit</div>${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: chatTabOf(x).label || x.cardTab.label || x.id, icon: chatTabOf(x).icon || x.cardTab.icon, iconOnly: !!(chatTabOf(x).iconOnly ?? x.cardTab.iconOnly) })).join('')}${st.heads}</div>
+        <div class="npcb-tabs">${st.firstHeads}<div class="npcb-tab active" data-tab="state">State</div><div class="npcb-tab" data-tab="outfit">Outfit</div>${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: chatTabOf(x).label || x.cardTab.label || x.id, icon: chatTabOf(x).icon || x.cardTab.icon, iconOnly: !!(chatTabOf(x).iconOnly ?? x.cardTab.iconOnly) })).join('')}${st.heads}</div>
         <div class="npcb-tabpane" data-pane="state">
+        ${lockedStateHtml(lockedTraits(inst, 'instance', inst.ext, { forState: true }))}
         <label>Current posture<select class="text_pole npcb-i-posture">${opts(s.postures, inst.posture)}</select></label>
         <label>Current state<select class="text_pole npcb-i-state">${opts(s.states, inst.state)}</select></label>
         <label>Current feelings (inner thoughts)<textarea class="text_pole npcb-i-feelings" rows="3">${esc(inst.feelings)}</textarea></label>
@@ -121,5 +124,7 @@ export function openInstanceEditor(id, anchor) {
     pop.on('click', '.npcb-i-card', () => { closePopovers(); openInstanceCard(id); });
     pop.on('click', '.npcb-i-sync', () => { closePopovers(); openTemplateSync(id); });
     pop.on('click', '.npcb-i-ext', (e) => { const x = $(e.currentTarget).data('ext'); closePopovers(); openInstanceExtSheet(id, x); });
+    // a scene tab marked first (API 21: a character sheet's Overview) is the one the card opens on
+    if (st.first) pop.find(`.npcb-tab[data-tab="${st.first}"]`).trigger('click');
     placePopover(pop, anchor);
 }

@@ -6,7 +6,8 @@ import { ctx, hasChat } from './core/context.js';
 import { extensions } from './core/runtime.js';
 import { lib, save, settings } from './core/settings.js';
 import { customFields, customSections, fieldKey, fieldValue, sourceValue } from './core/fields.js';
-import { allTemplates, anyTemplate, idTaken, libraryOf } from './core/libraries.js';
+import { allTemplates, anyTemplate, idTaken, isRepeatable, libraryOf } from './core/libraries.js';
+import { traitsOf } from './core/lockedTraits.js';
 import { clone, esc, indent, initials, xa, xt } from './core/utils.js';
 import { cloneScene, templateFingerprints } from './logic/instances.js';
 import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseLenientJson } from './logic/json.js';
@@ -20,7 +21,7 @@ import { currentUser, personaData, personaKey } from './scene/persona.js';
 import { addToScene, currentScene, currentRoster, findInstance, markDead, promptScene, removeFromScene, rosterAtMessage, writeCurrentScene } from './scene/roster.js';
 import { avatarHtml } from './ui/avatar.js';
 import { injectStyle } from './ui/injectStyle.js';
-import { selectTemplate } from './ui/library/editor.js';
+import { refreshTraitLocks, selectTemplate } from './ui/library/editor.js';
 import { openTemplateExtSheet } from './ui/library/extSheet.js';
 import { closeLibrary, openLibrary, renderModalButtons } from './ui/library/modal.js';
 import { libState } from './ui/library/state.js';
@@ -31,6 +32,7 @@ import { openTemplateSync, pendingTemplateChanges } from './ui/roster/templateSy
 import { openInstanceExtSheet } from './ui/roster/instanceExtSheet.js';
 import { isEnemy, renderRoster } from './ui/roster/rosterBar.js';
 import { bindTabs } from './ui/tabs.js';
+import { playCutscene } from './ui/cutscene.js';
 
 /** API version. 6 added: onTrackerEntry, transformEntry, entryKeys, placeholders, transformInstructions, transformScene,
  *  unregisterExtension, getExtData, setExtData, getUser, refreshPrompts. 7 added: outfitCatalog, onInstanceCreate,
@@ -51,8 +53,18 @@ import { bindTabs } from './ui/tabs.js';
  *     extension libraries) and sheetLabel as a function ({ instance?, template?, data }) -> label.
  *  19 added iconOnly tabs (cardTab, chatTab, sceneTabs) and cardHead({ kind, id, instance, data }) -> html: additions to
  *     the head of a chat NPC's scene card.
+ *  20 added lockedTraits({ scope, card, data }) -> { [trait key]: value }: Identity traits an extension decides (read-only
+ *     on the cards, its value sent to the LLM and used for portraits), refreshTraitLocks and getTraits.
+ *  21 added first: true on a scene tab: it goes before State and the scene card opens on it (a character sheet's Overview),
+ *     and lockedTraitsInState: false (an extension that shows its locked traits on its own tab: not repeated on State).
+ *  22 added repeatable cards (card repeatable: true, templateLibrary.repeatable: true): several instances of one card in a
+ *     scene (goblin, goblin_2…), addToScene(id, { another: true }) and isRepeatable(card).
+ *  23 added newNpcBlocked() -> '' | reason: an extension forbids making NPCs by hand for now (the + picker has no New NPC,
+ *     the NPC Library's New buttons say why); NPCs already made can still be added, and the LLM's new NPCs still come in.
+ *  24 added playCutscene({ title, prompt, text }) -> Promise<text>: a scene narrated on its own by the story LLM, on top of
+ *     everything until closed (nothing written to the chat). Only other extensions start one (Progression's milestones).
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 19;
+export const API_VERSION = 24;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -171,7 +183,9 @@ export function exposePublicApi() {
          *         transformReply?(text, {messageIndex, swipeId, type}) -> text,
          *         sceneButton?: { icon() -> 'fa-…', title() -> string, active?() -> bool, onClick(anchorEl) },
          *         fields?: [{ name, place?: 'root'|'identity'|'profile'|<section id>, before?, after?, type?: 'string'|'number'|'boolean', prompt?, key?, placeholder?, instruction?, dependsOn?, derive? }],
-         *         sections?: [{ id, label, hint?, before?, after?, prompt? }] }
+         *         sections?: [{ id, label, hint?, before?, after?, prompt? }],
+         *         lockedTraits?({ scope, card, data }) -> { [trait key]: value } | null,
+         *         newNpcBlocked?() -> '' | reason }
          * sceneButton adds an icon to the scene bar head (next to Add NPC / Folder); active() === false dims it.
          * Call refreshScene() after changing what it shows.
          * Card/persona `data` objects are mutable drafts; NPC Book saves them when the user presses Save.
@@ -193,6 +207,20 @@ export function exposePublicApi() {
         },
         /** Redraw the scene bar (and its sister-extension buttons) and refresh injected prompts. */
         refreshScene: () => renderRoster(),
+        /**
+         * A cutscene (API 24): { title, prompt (what the story LLM narrates, with the chat as context), text (show this,
+         * narrate nothing) }. It comes on top of everything (Combat Mode's screen too) and goes when closed, back to what
+         * was open. Nothing goes into the chat. Resolves with the narration once closed; one at a time (queued).
+         */
+        playCutscene: (opts) => playCutscene(opts),
+        /** Re-read lockedTraits for the card open in the Library editor (after the extension's draft data changed). API 20. */
+        refreshTraitLocks: () => refreshTraitLocks(),
+        /** A card's Identity traits with the locked ones in place. scope: 'template' (library card) or 'instance' (chat NPC). API 20. */
+        getTraits(ref, { scope = 'template' } = {}) {
+            if (scope === 'template') { const id = resolveRef(ref, lib()); const t = id ? anyTemplate(id) : null; return t ? clone(traitsOf(t, 'template')) : null; }
+            const inst = hasChat() ? findInstance(ref) : null;
+            return inst ? clone(traitsOf(inst, 'instance')) : null;
+        },
         getLibrary: () => lib(),
         getTemplate: (id) => lib()[id] || null,
         /** A card from NPC Book's library or any extension library (templateLibrary), or null. */
@@ -213,7 +241,8 @@ export function exposePublicApi() {
         /** The extension id whose templateLibrary holds this card, 'npcbook' for NPC Book's own library, or null. */
         libraryOf: (id) => (lib()[String(id ?? '')] ? 'npcbook' : libraryOf(id)?.id ?? null),
         /** Put a card (any library) or this chat's instance into the scene. */
-        addToScene: (id) => addToScene(id),
+        addToScene: (id, opts) => addToScene(id, opts),
+        isRepeatable: (card) => isRepeatable(card),
         /** Take an NPC out of the scene (its instance stays in the chat). */
         removeFromScene: (id) => removeFromScene(id),
         /** A character died: take it out of this chat's scene and mark its instance dead (card and instance kept). API 11. */

@@ -73,3 +73,17 @@ export function openInLibrary(id) {
     if (!ext || typeof ext.templateLibrary.open !== 'function') return false;
     try { ext.templateLibrary.open(id); return true; } catch (e) { console.warn(`[NPC Book] extension ${ext.id} templateLibrary.open failed`, e); return false; }
 }
+
+/**
+ * Can a scene hold several of this card at once (API 22)? A card marked `repeatable: true`, or a card of an extension
+ * library with `templateLibrary.repeatable: true` (a Bestiary: each card is a kind of creature, so three goblins are
+ * three instances of one card). `card`: a template or an instance (its instanceOf names the card).
+ */
+export function isRepeatable(card) {
+    if (!card) return false;
+    if (card.repeatable === true) return true;
+    const tid = card.instanceOf ?? card.id;
+    const t = anyTemplate(tid);
+    if (t?.repeatable === true) return true;
+    return libraryOf(tid)?.templateLibrary?.repeatable === true;
+}

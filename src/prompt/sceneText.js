@@ -5,6 +5,7 @@ import { ctx, hasChat } from '../core/context.js';
 import { profileOf } from '../core/npcs.js';
 import { pipe } from '../core/extHooks.js';
 import { attrsWithFields, sectionXml } from '../core/fields.js';
+import { traitsOf } from '../core/lockedTraits.js';
 import { extensions } from '../core/runtime.js';
 import { settings } from '../core/settings.js';
 import { indent, xa, xt } from '../core/utils.js';
@@ -99,7 +100,8 @@ function buildCharBlock(inst) {
     const inner = [];
     const prof = profileOf(t);
     // Sister extensions' fields (API 12) sit among the Identity / Profile attributes at their before/after anchors.
-    const idAttrs = attrsWithFields(s.traitKeys.map(k => ({ key: k, text: t?.traits?.[k] ? ` ${k}="${xa(t.traits[k])}"` : '' })), t, 'identity')
+    const traits = traitsOf(t, 'instance'); // with the ones a sister extension locks (API 20)
+    const idAttrs = attrsWithFields(s.traitKeys.map(k => ({ key: k, text: traits[k] ? ` ${k}="${xa(traits[k])}"` : '' })), t, 'identity')
         + attrsWithFields(PROFILE_FIELDS.map(f => ({ key: f.key, text: prof[f.key] ? ` ${f.attr}="${xa(prof[f.key])}"` : '' })), t, 'profile');
     if (idAttrs) inner.push(`<identity${idAttrs}/>`);
     inner.push(...sectionXml(t)); // sister extensions' sections (API 13), e.g. <biography goals="…"/>

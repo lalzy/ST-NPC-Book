@@ -69,14 +69,19 @@ export function renderRoster() {
         .attr('title', `New NPCs go to: ${where}${chatFolder !== undefined ? ' (this chat)' : ' (default from Settings)'}. Click to change.`);
     const roster = currentRoster();
     bar.find('.npcb-roster-count').text(roster.length ? `(${roster.length})` : '');
+    // several of one card in the scene (a repeatable card: three goblins): each card shows its number of them
+    const kinds = new Map();
+    for (const i of roster) { const k = i.instanceOf ?? i.id; kinds.set(k, [...(kinds.get(k) || []), i.id]); }
+    const countOf = (inst) => { const of = kinds.get(inst.instanceOf ?? inst.id) || []; return of.length > 1 ? { n: of.indexOf(inst.id) + 1, of: of.length } : null; };
     const cardHtml = (inst) => {
         const t = inst; // the chat's instance carries its own card fields
+        const many = countOf(inst);
         if (!t.portrait) ensurePortrait(t.id, { target: 'instance' });
         const name = t?.name ?? inst.name ?? inst.id;
         const sub = [inst.posture, inst.state].filter(Boolean).join(' · ');
         const changed = pendingTemplateChanges(inst).length > 0;
-        return `<div class="npcb-card" data-id="${esc(inst.id)}" title="${esc(name)}${inst.feelings ? `\n💭 ${esc(inst.feelings)}` : ''}${changed ? '\n⟳ Template card changed (click, then Sync)' : ''}">
-            ${changed ? '<span class="npcb-card-sync fa-solid fa-rotate"></span>' : ''}${avatarHtml(t, name)}
+        return `<div class="npcb-card" data-id="${esc(inst.id)}" title="${esc(name)}${many ? ` (${many.n} of ${many.of})` : ''}${inst.feelings ? `\n💭 ${esc(inst.feelings)}` : ''}${changed ? '\n⟳ Template card changed (click, then Sync)' : ''}">
+            ${many ? `<span class="npcb-card-count" title="${many.n} of ${many.of} ${esc(name)}">#${many.n}</span>` : ''}${changed ? '<span class="npcb-card-sync fa-solid fa-rotate"></span>' : ''}${avatarHtml(t, name)}
             <div class="npcb-card-name" ${HEX_RE.test(t?.color || '') ? `style="color:${t.color}"` : ''}>${esc(name)}</div>
             <div class="npcb-card-sub">${esc(sub)}</div>
         </div>`;

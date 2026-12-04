@@ -26,6 +26,7 @@
 // <identity/>: <biography goals="…" likes="…"/> (element name: `prompt`, default the id).
 
 import { defaultPronouns } from '../logic/profile.js';
+import { traitsOf } from './lockedTraits.js';
 import { extensions } from './runtime.js';
 import { esc, xa } from './utils.js';
 
@@ -99,12 +100,13 @@ export function sourceValue(card, name, depth = 0) {
     const k = fieldKey(name);
     if (!card) return undefined;
     if (k === 'name' || k === 'id') return card[k];
-    const traitKey = Object.keys(card.traits || {}).find(x => fieldKey(x) === k);
-    if (traitKey !== undefined) return card.traits[traitKey];
+    const traits = traitsOf(card, card.instanceOf ? 'instance' : 'template');
+    const traitKey = Object.keys(traits).find(x => fieldKey(x) === k);
+    if (traitKey !== undefined) return traits[traitKey];
     if (k === 'height' || k === 'sexuality') return card[k];
     if (k === 'sexualexperience') return card.sexualExperience;
     if (k === 'pronouns') {
-        const g = Object.entries(card.traits || {}).find(([x]) => fieldKey(x) === 'gender')?.[1];
+        const g = Object.entries(traits).find(([x]) => fieldKey(x) === 'gender')?.[1];
         return String(card.pronouns ?? '').trim() || defaultPronouns(g);
     }
     const f = customFields().find(x => fieldKey(x.prompt) === k || fieldKey(x.name) === k);

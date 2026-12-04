@@ -27,6 +27,15 @@ export function pipe(hook, value, ...args) {
     return v;
 }
 
+/**
+ * Why a new NPC can't be made by hand now ('' = it can): the first extension whose newNpcBlocked() gives a reason
+ * (API 23; no extension in this suite uses it now). NPCs the LLM brings in are not made by hand and are never blocked.
+ */
+export function newNpcBlock() {
+    for (const ext of extsWith('newNpcBlocked')) { const r = callExt(ext, 'newNpcBlocked'); if (r) return String(r); }
+    return '';
+}
+
 /** Entry keys claimed by extensions (def.entryKeys), normalized to lower case. */
 export function claimedEntryKeys() {
     const out = new Set();

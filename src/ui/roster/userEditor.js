@@ -16,6 +16,11 @@ import { mountPaperdoll } from '../wardrobe/paperdoll.js';
 import { bindTabs } from '../tabs.js';
 import { sheetSaved } from '../../core/extHooks.js';
 import { draftOf, renderSceneTabs, sceneTabByKey, sceneTabExtensions, sceneTabsHtml } from './sceneTabs.js';
+import { lockedTraits } from '../../core/lockedTraits.js';
+import { lockedStateHtml } from '../traitInput.js';
+
+/** Your extension data as this chat uses it: the chat's copy of each, else the persona's. */
+const userExt = (u) => ({ ...(personaData().ext || {}), ...(u?.ext || {}) });
 
 export function openUserEditor(anchor) {
     closePopovers();
@@ -37,9 +42,10 @@ export function openUserEditor(anchor) {
     const tabbed = sceneExt.length > 0;
     const pop = $(`<div class="npcb-popover npcb-inst">
         <div class="npcb-inst-head"><div class="npcb-u-ava">${ava}</div><div><b>${esc(c.name1)}</b><br><small class="npcb-dim npcb-u-where"></small></div></div>
-        ${tabbed ? `<div class="npcb-tabs"><div class="npcb-tab active" data-tab="state">State</div>${st.heads}</div>` : ''}
+        ${tabbed ? `<div class="npcb-tabs">${st.firstHeads}<div class="npcb-tab active" data-tab="state">State</div>${st.heads}</div>` : ''}
         <div class="npcb-tabpane" data-pane="state">
         <div class="menu_button npcb-u-scene" style="width:auto; white-space:nowrap;"></div>
+        ${lockedStateHtml(lockedTraits(u, 'user', userExt(u), { forState: true }))}
         <label>Current posture<select class="text_pole npcb-u-posture">${opts(s.postures, u.posture)}</select></label>
         <div class="npcb-doll-host"></div>
         </div>
@@ -78,6 +84,8 @@ export function openUserEditor(anchor) {
             pop.toggleClass('npcb-inst-wide', wide).css('width', wide ? 'min(760px, 96vw)' : '');
             placePopover(pop, anchor);
         });
+        // a scene tab marked first (API 21: a character sheet's Overview) is the one the card opens on
+        if (st.first) pop.find(`.npcb-tab[data-tab="${st.first}"]`).trigger('click');
     }
     pop.on('click', '.npcb-u-save', () => {
         const ext = sceneExt.length ? { ...(u.ext || {}), ...clone(drafts) } : u.ext;

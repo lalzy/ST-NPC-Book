@@ -256,3 +256,15 @@ body > .npcb-popover.npcb-menu { position: fixed !important; z-index: 10050 !imp
 .npcb-roster-divider .fa-user-shield { color: #7c7; }
 .npcb-roster-divider .fa-skull { color: #e66; }
 .npcb-roster-divline { flex: 1; width: 2px; min-height: 18px; border-radius: 1px; background: var(--SmartThemeBorderColor); }
+
+/* several of one card in the scene (repeatable cards, API 22): each one's number */
+.npcb-card { position: relative; }
+.npcb-card-count { position: absolute; top: 0; left: 0; font-size: .7em; font-weight: bold; padding: 1px 4px; border-radius: 6px; background: var(--SmartThemeBlurTintColor, #222); opacity: .9; z-index: 1; }
+
+/* cutscene (API 24: playCutscene): on top of everything, back to what was open when closed */
+.npcb-cutscene { position: fixed; inset: 0; z-index: 100000; background: rgba(0, 0, 0, .82); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.npcb-cs-box { width: 640px; max-width: 100%; max-height: 90vh; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 12px; background: var(--SmartThemeBlurTintColor, #222); border: 1px solid var(--SmartThemeBorderColor, #555); box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+.npcb-cs-title { margin: 0; text-align: center; letter-spacing: .05em; }
+.npcb-cs-text { overflow: auto; line-height: 1.55; text-align: left; min-height: 3em; }
+.npcb-cs-text .fa-spinner { display: block; margin: 1em auto; font-size: 1.5em; opacity: .7; }
+.npcb-cs-close { align-self: center; }

@@ -17,12 +17,19 @@ export function sceneTabsOf(x, kind) {
 /** Every registered extension that has a scene tab for this kind of card, with its tabs. */
 export const sceneTabExtensions = (kind) => [...extensions.values()].map(x => ({ x, tabs: sceneTabsOf(x, kind) })).filter(e => e.tabs.length);
 
-/** Tab headers and panes for these extensions' scene tabs. */
+/**
+ * Tab headers and panes for these extensions' scene tabs. A tab with `first: true` (API 21) goes before State and is the
+ * one the card opens on (the first such tab, when there are several): firstHeads, and `first` its key ('' = none).
+ */
 export function sceneTabsHtml(list) {
     const tabs = list.flatMap(e => e.tabs);
+    const head = (t) => tabHeadHtml(t.key, { label: t.label || t.id || 'Tab', icon: t.icon, iconOnly: !!t.iconOnly });
+    const firsts = tabs.filter(t => t.first === true);
     return {
-        heads: tabs.map(t => tabHeadHtml(t.key, { label: t.label || t.id || 'Tab', icon: t.icon, iconOnly: !!t.iconOnly })).join(''),
+        firstHeads: firsts.map(head).join(''),
+        heads: tabs.filter(t => t.first !== true).map(head).join(''),
         panes: tabs.map(t => `<div class="npcb-tabpane" data-pane="${esc(t.key)}" style="display:none"><div class="npcb-ext-host" data-scene-tab="${esc(t.key)}"></div></div>`).join(''),
+        first: firsts[0]?.key || '',
     };
 }
 

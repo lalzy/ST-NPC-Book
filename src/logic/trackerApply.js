@@ -1,7 +1,7 @@
 // NPC Book — pure logic (no DOM / no SillyTavern imports). Testable in Node.
 // Applies a parsed tracker block to the chat scene (arrivals, returns, changes, departures, new NPCs).
 
-import { attachInstance, cloneScene, unusedTemplates } from './instances.js';
+import { attachInstance, cloneScene, instanceFromTemplate, unusedTemplates } from './instances.js';
 import { identityCandidates, resolveEntry } from './matching.js';
 import { applyOutfitChange, normOutfitChange, resolveOutfit } from './outfit.js';
 import { PROFILE_TRAIT_KEYS, profileFromEntry } from './profile.js';
@@ -44,7 +44,25 @@ export function isDead(entry) {
  * { create: true } makes a new NPC from the entry without matching.
  * Returns { scene, created: [template], createdEntries, skipped, log, ids } where ids[i] is the id list[i] ended up as.
  */
-export function applyTracker(list, prevScene, { library, threshold, numericTolerance, postures, states, conditions = ['Worn'], autoCreate = true, traitKeys = [], excludeNames = [], maxNew = 0, prepareNew = null, onEntry = null, catalogFor = null, onCreate = null, choices = [] }) {
+/** Is the entry marked as someone who just came in ("new": true)? */
+const isNewEntry = (entry) => entry?.new === true || String(entry?.new).toLowerCase() === 'true';
+
+/**
+ * Another of a kind: a new instance of the card that instance `id` comes from, under a new id (goblin → goblin_2),
+ * not in the scene yet. Returns the new id.
+ */
+function anotherOf(scene, id, lib, opts) {
+    const inst = scene.instances[id];
+    const tid = inst?.instanceOf ?? id;
+    const card = lib[tid] || { ...inst, id: tid };
+    const nid = uniqueId(tid, x => !!lib[x] || !!scene.instances[x]);
+    const copy = instanceFromTemplate(card, opts);
+    copy.id = nid;
+    scene.instances[nid] = copy;
+    return nid;
+}
+
+export function applyTracker(list, prevScene, { library, threshold, numericTolerance, postures, states, conditions = ['Worn'], autoCreate = true, traitKeys = [], excludeNames = [], maxNew = 0, prepareNew = null, onEntry = null, catalogFor = null, onCreate = null, choices = [], repeatable = null }) {
     const scene = cloneScene(prevScene);
     const lib = { ...(library || {}) };
     const opts = { postures, states, conditions, onCreate };
@@ -74,6 +92,13 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
         if (!id && !choice) {
             const t = resolveEntry(entry, { library: unusedTemplates(scene, lib), presentIds: [], threshold, numericTolerance });
             if (t.id) ({ id, score } = t), reason = `template:${t.reason}`;
+        }
+        // a NEW one of a kind that is already in the scene (a repeatable card: a third goblin): another instance of it
+        let another = false;
+        if (id && !choice?.link && isNewEntry(entry) && scene.active.includes(id) && typeof repeatable === 'function' && repeatable(scene.instances[id] || lib[id])) {
+            id = anotherOf(scene, id, lib, opts);
+            reason = 'another-of-kind';
+            another = true;
         }
         if (id && isDead(entry)) {
             const at = scene.active.indexOf(id);
@@ -136,7 +161,7 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
         if (!inst) continue;
         ids[i] = id;
         if (!isNew) {
-            if (!wasActive) log.push({ name: inst.name, action: hadInstance ? 'returned' : 'arrived', id, reason, score });
+            if (!wasActive) log.push({ name: inst.name, action: hadInstance && !another ? 'returned' : 'arrived', id, reason, score });
             else log.push({ name: inst.name, action: 'changed', id });
             const cat = typeof catalogFor === 'function' ? (catalogFor(inst) || {}) : {};
             const oc = applyOutfitChange(resolveOutfit(inst.outfit), normOutfitChange(entry), { conditions, catalog: cat.items || [], strict: !!cat.strict });
@@ -163,7 +188,7 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
  * Returns [{ index, entry, source: 'instance' | 'template', candidates: [{ id, score }] }]
  * (only entries with at least one candidate), and `unmatched`: indexes that had a name but no candidate.
  */
-export function findLookups(list, prevScene, { library, threshold, numericTolerance, excludeNames = [], minScore = 0.7, limit = 5, isSpecified = null, matcherFor = null }) {
+export function findLookups(list, prevScene, { library, threshold, numericTolerance, excludeNames = [], minScore = 0.7, limit = 5, isSpecified = null, matcherFor = null, repeatable = null }) {
     const scene = cloneScene(prevScene);
     const excluded = new Set(excludeNames.map(normalize).filter(Boolean));
     const lookups = [];
@@ -181,6 +206,11 @@ export function findLookups(list, prevScene, { library, threshold, numericTolera
             const hit = resolveEntry(entry, { library: scene.instances, presentIds: scene.active, threshold, numericTolerance });
             if (hit.id) continue;
         } else if (entry.id && scene.active.includes(entry.id)) continue; // already in the scene
+        else if (typeof repeatable === 'function') {
+            // one more of a kind already in the scene (a repeatable card): applyTracker adds another, nothing to ask
+            const hit = resolveEntry(entry, { library: scene.instances, presentIds: scene.active, threshold, numericTolerance });
+            if (hit.id && scene.active.includes(hit.id) && repeatable(scene.instances[hit.id])) continue;
+        }
         // A name the story already used (e.g. the user wrote it) is that person: only name matches, no role-only stand-ins.
         const specified = typeof isSpecified === 'function' && !!isSpecified(nm);
         // An extension library that claims the entry may match it its own way (e.g. enemies by what they are).

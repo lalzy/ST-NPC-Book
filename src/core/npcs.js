@@ -2,6 +2,7 @@
 
 import { COLOR_PALETTE } from '../constants.js';
 import { defaultPronouns } from '../logic/profile.js';
+import { traitsOf } from './lockedTraits.js';
 import { lib, settings } from './settings.js';
 
 export function pickColor() {
@@ -24,6 +25,6 @@ export function profileOf(t) {
 }
 
 export function traitSummary(t) {
-    const tr = t?.traits || {};
+    const tr = traitsOf(t, t?.instanceOf ? 'instance' : 'template');
     return settings().traitKeys.map(k => tr[k]).filter(v => v && String(v).trim()).join(', ');
 }

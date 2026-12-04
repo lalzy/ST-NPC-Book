@@ -7,7 +7,9 @@ import { clone, esc } from '../../core/utils.js';
 import { cloneScene } from '../../logic/instances.js';
 import { currentScene, writeCurrentScene } from '../../scene/roster.js';
 import { decorateAll } from '../../speakers/decorate.js';
+import { lockedTraits } from '../../core/lockedTraits.js';
 import { avatarHtml } from '../avatar.js';
+import { traitInputHtml } from '../traitInput.js';
 import { mountDialogueExamples } from '../library/dialogueExamples.js';
 
 export async function openInstanceCard(id) {
@@ -16,7 +18,8 @@ export async function openInstanceCard(id) {
     const inst = currentScene().instances[id];
     if (!inst) return;
     const s = settings();
-    const traitKeys = [...new Set([...s.traitKeys, ...Object.keys(inst.traits || {})])];
+    const locked = lockedTraits(inst, 'instance'); // traits a sister extension locks (API 20)
+    const traitKeys = [...new Set([...s.traitKeys, ...Object.keys(inst.traits || {}), ...Object.keys(locked)])];
     const dialogue = clone(inst.dialogue || []);
     const box = $(`<div class="npcb-ext-popup npcb-inst-card">
         <div class="npcb-inst-head">${avatarHtml(inst, inst.name, 'npcb-ava-md')}<div><b>${esc(inst.name)}</b><br><small class="npcb-dim">${esc(inst.id)} · card · this chat</small></div></div>
@@ -33,7 +36,7 @@ export async function openInstanceCard(id) {
         </div>
         <div class="npcb-ed-traits">
             <div><b>Identity</b></div>
-            ${traitKeys.map(k => `<label>${esc(k)}<input class="text_pole npcb-ic-trait" data-key="${esc(k)}" value="${esc(inst.traits?.[k] ?? '')}"></label>`).join('')}
+            ${traitKeys.map(k => traitInputHtml('npcb-ic-trait', k, inst.traits?.[k], locked)).join('')}
         </div>
         <div class="npcb-ed-traits npcb-ed-profile">
             <div><b>Profile</b></div>
@@ -54,6 +57,7 @@ export async function openInstanceCard(id) {
     if (!target) return;
     const traits = {};
     box.find('.npcb-ic-trait').each((_, el) => { traits[$(el).data('key')] = String($(el).val() ?? '').trim(); });
+    Object.assign(traits, lockedTraits({ ...target, traits }, 'instance'));
     Object.assign(target, {
         name: String(box.find('.npcb-ic-name').val() ?? '').trim() || target.name,
         color: color.toLowerCase(),

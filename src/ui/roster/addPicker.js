@@ -3,6 +3,8 @@
 import { hasChat } from '../../core/context.js';
 import { allFolders, folderParent, inFolder, normFolder } from '../../core/folders.js';
 import { traitSummary } from '../../core/npcs.js';
+import { isRepeatable } from '../../core/libraries.js';
+import { newNpcBlock } from '../../core/extHooks.js';
 import { lib, save, settings } from '../../core/settings.js';
 import { esc } from '../../core/utils.js';
 import { normalize } from '../../logic/text.js';
@@ -20,7 +22,7 @@ export function openAddPicker(anchor) {
     const pop = $(`<div class="npcb-popover npcb-picker">
         <input type="search" class="text_pole npcb-picker-search" placeholder="Search NPCs…">
         <div class="npcb-picker-list"></div>
-        <div class="menu_button npcb-picker-new"><i class="fa-solid fa-plus"></i> New NPC…</div>
+        ${newNpcBlock() ? '' : '<div class="menu_button npcb-picker-new"><i class="fa-solid fa-plus"></i> New NPC…</div>'}
     </div>`);
     const itemHtml = (t, depth, showPath) => `
             <div class="npcb-picker-item" data-id="${esc(t.id)}" style="padding-left:${4 + depth * 14}px">${avatarHtml(t, t.name, 'npcb-ava-sm')}
@@ -31,7 +33,8 @@ export function openAddPicker(anchor) {
         const byName = (a, b) => a.name.localeCompare(b.name);
         // Same list as before (library NPCs not in the scene), but an NPC this chat has already met is shown as its
         // instance; adding attaches that instance first, the template only when the chat has none.
-        const ids = [...new Set([...Object.keys(lib()), ...Object.keys(scene.instances)])].filter(id => !present.has(id));
+        // a repeatable card (API 22: a Bestiary kind) stays on the list while one is in the scene: adding it adds another
+        const ids = [...new Set([...Object.keys(lib()), ...Object.keys(scene.instances)])].filter(id => !present.has(id) || isRepeatable(scene.instances[id] || lib()[id]));
         const avail = ids.map(id => ({ ...(scene.instances[id] ?? lib()[id]), id, folder: lib()[id]?.folder ?? '' }));
         const list = pop.find('.npcb-picker-list');
         if (nq) {
@@ -67,7 +70,7 @@ export function openAddPicker(anchor) {
         draw();
         renderLibraryList();
     });
-    pop.on('click', '.npcb-picker-item', (e) => { addToScene($(e.currentTarget).data('id')); closePopovers(); });
+    pop.on('click', '.npcb-picker-item', (e) => { const id = String($(e.currentTarget).data('id')); addToScene(id, { another: present.has(id) }); closePopovers(); });
     pop.on('click', '.npcb-picker-new', () => { closePopovers(); openLibrary(null, true); });
     pop.on('click', e => e.stopPropagation());
     placePopover(pop, anchor);

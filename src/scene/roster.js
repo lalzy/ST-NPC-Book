@@ -4,11 +4,12 @@
 import { MODULE } from '../constants.js';
 import { ctx, hasChat, meta } from '../core/context.js';
 import { instanceCreated } from '../core/extHooks.js';
-import { allTemplates } from '../core/libraries.js';
+import { allTemplates, isRepeatable } from '../core/libraries.js';
 import { runtime } from '../core/runtime.js';
 import { lib, settings } from '../core/settings.js';
 import { clone } from '../core/utils.js';
-import { activeInstances, attachInstance, cloneScene, toScene } from '../logic/instances.js';
+import { activeInstances, attachInstance, cloneScene, instanceFromTemplate, toScene } from '../logic/instances.js';
+import { uniqueId } from '../logic/text.js';
 import { resolveRef } from '../logic/matching.js';
 import { renderRoster } from '../ui/roster/rosterBar.js';
 import { currentUser } from './persona.js';
@@ -108,12 +109,26 @@ export function rosterAtMessage(idx) {
 }
 
 /** Put an NPC in the scene: the chat's own instance first, else a new instance from the template. */
-export function addToScene(id) {
+export function addToScene(id, { another = false } = {}) {
     if (!hasChat()) return;
     const scene = cloneScene(currentScene());
+    // one more of a repeatable card (API 22): a new instance of it (goblin_2), its own copy of the card
+    if (another && isRepeatable(scene.instances[id] || allTemplates()[id])) {
+        const tid = scene.instances[id]?.instanceOf ?? id;
+        const all = allTemplates();
+        const card = all[tid] || { ...scene.instances[id], id: tid };
+        const nid = uniqueId(tid, x => !!all[x] || !!scene.instances[x]);
+        const inst = instanceFromTemplate(card, instanceOpts());
+        inst.id = nid;
+        scene.instances[nid] = inst;
+        scene.active.push(nid);
+        writeCurrentScene(scene);
+        return nid;
+    }
     if (scene.active.includes(id)) return;
     if (!attachInstance(scene, id, allTemplates(), instanceOpts())) return;
     writeCurrentScene(scene);
+    return id;
 }
 
 /** Take an NPC out of the scene. Its instance stays in the chat. */

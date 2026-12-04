@@ -6,7 +6,7 @@ import { newNpcFolder, registerFolder } from '../core/folders.js';
 import { pickColor } from '../core/npcs.js';
 import { outfitCatalog, pipe, runEntryHooks, transformEntries } from '../core/extHooks.js';
 import { customFields, fieldKey, fieldsFromEntry, mergeFieldValues } from '../core/fields.js';
-import { addToLibrary, allTemplates, claimingLibrary } from '../core/libraries.js';
+import { addToLibrary, allTemplates, claimingLibrary, isRepeatable } from '../core/libraries.js';
 import { extensions, runtime } from '../core/runtime.js';
 import { lib, save, settings } from '../core/settings.js';
 import { clone, sig } from '../core/utils.js';
@@ -41,6 +41,8 @@ async function askMatches(list, scene, excludeNames, beforeAsk, earlierTexts) {
         threshold: s.threshold / 100,
         numericTolerance: s.numericTolerance,
         excludeNames,
+        // a new one of a repeatable card already in the scene (another goblin) is added, not asked about
+        repeatable: isRepeatable,
         minScore: (Number(s.nameMatch) || 70) / 100,
         // templateLibrary.match(entry, pool) of the extension library that claims the entry, if it has one
         matcherFor: (entry) => {
@@ -241,6 +243,8 @@ export async function processLastMessage() {
                 const claimedBy = new Map();
                 const r = applyTracker(npcEntries, post, {
                     choices,
+                    // a NEW one of a repeatable card that is already in the scene (a third goblin): another instance of it
+                    repeatable: isRepeatable,
                     // Every card NPC Book knows: its own library and the extension libraries. Ids are unique across all of them.
                     library: allTemplates(),
                     threshold: s.threshold / 100,
