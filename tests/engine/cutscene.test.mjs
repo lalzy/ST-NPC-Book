@@ -25,7 +25,7 @@ test('playCutscene: the LLM narrates the prompt; the overlay stays until closed,
     const asked = [];
     const chat = [];
     globalThis.SillyTavern = { getContext: () => ({ chat, generateQuietPrompt: async (o) => { asked.push(o.quietPrompt); return `Flesh tears.\n\nA lich rises (${asked.length}).`; } }) };
-    const { playCutscene } = await import('../src/ui/cutscene.js');
+    const { playCutscene } = await import('../../src/ui/cutscene.js');
     let done = null;
     const p = playCutscene({ title: 'The Ritual', prompt: 'narrate it' }).then(t => { done = t; });
     const second = playCutscene({ title: 'Two', text: 'given text' });

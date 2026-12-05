@@ -3,7 +3,7 @@
 import { callExt, extsWith, outfitCatalog, sheetLabelOf, sheetSaved } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
 import { settings } from '../../core/settings.js';
-import { clone, esc } from '../../core/utils.js';
+import { clone, esc, selectOptions } from '../../core/utils.js';
 import { cloneScene } from '../../logic/instances.js';
 import { resolveOutfit } from '../../logic/outfit.js';
 import { currentScene, removeFromScene, writeCurrentScene } from '../../scene/roster.js';
@@ -27,11 +27,6 @@ export function openInstanceEditor(id, anchor) {
     const s = settings();
     const name = t?.name ?? inst.name ?? id;
     const changes = pendingTemplateChanges(inst); // template fields changed since this chat copied (or last synced) them
-    const opts = (list, cur) => {
-        const all = [...list];
-        if (cur && !all.includes(cur)) all.unshift(cur);
-        return all.map(x => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('');
-    };
     // Sister extensions with a chatTab get a tab here (their data is a draft, saved with Save); the others get a sheet button.
     const extTabs = [...extensions.values()].filter(x => x.cardTab && x.chatTab);
     const chatTabOf = (x) => (x.chatTab === true ? {} : x.chatTab);
@@ -53,8 +48,8 @@ export function openInstanceEditor(id, anchor) {
         <div class="npcb-tabs">${st.firstHeads}<div class="npcb-tab active" data-tab="state">State</div><div class="npcb-tab" data-tab="outfit">Outfit</div>${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: chatTabOf(x).label || x.cardTab.label || x.id, icon: chatTabOf(x).icon || x.cardTab.icon, iconOnly: !!(chatTabOf(x).iconOnly ?? x.cardTab.iconOnly) })).join('')}${st.heads}</div>
         <div class="npcb-tabpane" data-pane="state">
         ${lockedStateHtml(lockedTraits(inst, 'instance', inst.ext, { forState: true }))}
-        <label>Current posture<select class="text_pole npcb-i-posture">${opts(s.postures, inst.posture)}</select></label>
-        <label>Current state<select class="text_pole npcb-i-state">${opts(s.states, inst.state)}</select></label>
+        <label>Current posture<select class="text_pole npcb-i-posture">${selectOptions(s.postures, inst.posture)}</select></label>
+        <label>Current state<select class="text_pole npcb-i-state">${selectOptions(s.states, inst.state)}</select></label>
         <label>Current feelings (inner thoughts)<textarea class="text_pole npcb-i-feelings" rows="3">${esc(inst.feelings)}</textarea></label>
         </div>
         <div class="npcb-tabpane" data-pane="outfit" style="display:none"><div class="npcb-doll-host"></div></div>

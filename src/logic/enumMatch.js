@@ -11,7 +11,7 @@
 //  4. nothing close → the fallback.
 // Words right after a negation ("not sitting", "no longer angry") are ignored.
 
-import { normalize } from './text.js';
+import { normalize, editDistance } from './text.js';
 
 /** Synonym groups: the first word is the concept; any word in a group (or its stem) maps to it. */
 const SYNONYM_GROUPS = [
@@ -130,22 +130,6 @@ function tokens(text) {
         out.push({ c: concept(w), s: stem(w), w, i });
     });
     return out;
-}
-
-function editDistance(a, b, max) {
-    if (Math.abs(a.length - b.length) > max) return max + 1;
-    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-    for (let i = 1; i <= a.length; i++) {
-        const cur = [i];
-        let best = i;
-        for (let j = 1; j <= b.length; j++) {
-            cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-            best = Math.min(best, cur[j]);
-        }
-        if (best > max) return max + 1;
-        prev = cur;
-    }
-    return prev[b.length];
 }
 
 /** How well a value word matches an entry word: 1 same concept, 0.8 near miss (typo / shared prefix), 0 none. */

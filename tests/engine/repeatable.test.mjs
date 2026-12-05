@@ -1,8 +1,8 @@
 // Repeatable cards (API 22): several instances of one card in a scene. node --test tests/repeatable.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyTracker, findLookups } from '../src/logic/trackerApply.js';
-import { emptyScene } from '../src/logic/instances.js';
+import { applyTracker, findLookups } from '../../src/logic/trackerApply.js';
+import { emptyScene } from '../../src/logic/instances.js';
 
 const goblin = { id: 'goblin', name: 'Goblin', description: 'a goblin', traits: {}, outfit: [] };
 const bob = { id: 'bob', name: 'Bob', description: 'a man', traits: {}, outfit: [] };

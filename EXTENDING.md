@@ -225,7 +225,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 | `markDead(id)` | A character died: take it out of this chat's scene for good and mark its instance `dead: true`. The card and the instance are kept (API 11). The tracker does the same for an entry with `"dead": true` (or a state of dead / slain / killed), and ignores later entries for a dead character unless they say `"dead": false`. |
 | `getCardTabs()` | Every registered `cardTab` as `{ id, label, icon, render, onSave, defaultData }`, so an extension library can show the same tabs as an NPC card (API 9). |
 | `closeLibrary()` / `refreshModalButtons()` | Close the NPC Book window / redraw the header buttons (API 9). |
-| `util` | `esc` (HTML), `xa` (XML attribute), `xt` (XML text), `normalize`, `slugify`, `indent`, `clone`, `uniqueId`, `pickEnum`, `cleanId`, `initials`, `parseJson` (lenient JSON, e.g. for LLM answers). |
+| `util` | `esc` (HTML), `xa` (XML attribute), `xt` (XML text), `normalize`, `slugify`, `indent`, `clone`, `uniqueId`, `pickEnum`, `cleanId`, `initials`, `parseJson` (lenient JSON, e.g. for LLM answers), `downloadJson(obj, filename)` (save as a JSON file, API 25). |
 | `clothing` | The clothing model: `SLOTS`, `SLOT_LABEL`, `STACKING_SLOTS`, `inferSlots`, `normalizeSlot(s)`, `findItem`, `findItemLoose`, `makeItem`, `wearItem`, `outfitBySlot`, `resolveOutfit`, `applyClothing`, `exposureSummary`. |
 | `ui` | NPC Book's UI pieces, so extensions look the same: `avatarHtml`, `injectStyle`, `bindTabs`, `closePopovers`, `placePopover`, `openCard(id, tab)`, `openInstanceEditor(id, anchor)`, `personaAvatar()`. |
 
@@ -317,3 +317,4 @@ api.registerExtension({
 | 21 | `first: true` on a scene tab: before State, and the card opens on it. `lockedTraitsInState: false`: the extension's locked traits (`lockedTraits`) aren't repeated on the scene card's State tab (it shows them on its own tab). |
 | 22 | Repeatable cards: `templateLibrary.repeatable` / card `repeatable: true` (several instances of one card in a scene), `addToScene(id, { another: true })` (one more, returns the new id), `isRepeatable(card)`. |
 | 23 | `newNpcBlocked()`: an extension forbids making NPCs by hand for now (the character sheet's Playmode). |
+| 25 | `util.downloadJson(obj, filename)`: save an object as a JSON file (Combat Mode's Bestiary and debug exports). |

@@ -4,7 +4,7 @@ import { getUserAvatar } from '../../../../../../personas.js';
 import { ctx, hasChat } from '../../core/context.js';
 import { outfitCatalog, sheetSaved } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
-import { save, settings } from '../../core/settings.js';
+import { save } from '../../core/settings.js';
 import { clone, esc } from '../../core/utils.js';
 import { resolveOutfit, startingOutfit } from '../../logic/outfit.js';
 import { updateAutoInjection } from '../../prompt/injection.js';

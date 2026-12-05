@@ -6,7 +6,7 @@ import { ctx, hasChat, meta } from '../core/context.js';
 import { instanceCreated } from '../core/extHooks.js';
 import { allTemplates, isRepeatable } from '../core/libraries.js';
 import { runtime } from '../core/runtime.js';
-import { lib, settings } from '../core/settings.js';
+import { settings } from '../core/settings.js';
 import { clone } from '../core/utils.js';
 import { activeInstances, attachInstance, cloneScene, instanceFromTemplate, toScene } from '../logic/instances.js';
 import { uniqueId } from '../logic/text.js';

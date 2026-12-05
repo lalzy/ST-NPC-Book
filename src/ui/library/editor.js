@@ -151,27 +151,24 @@ export function selectTemplate(id, isNew = false, tab = 'card') {
         libState.draftPortrait = cropped || url;
         showDraft();
     };
+    // crop the portrait shown now (the draft, else the card's): the portrait menu's Crop and the Crop button
+    const cropDraft = async () => {
+        const cur = libState.draftPortrait === null ? (lib()[t.id]?.portrait || '') : libState.draftPortrait;
+        if (!cur) { toastr.info('No portrait to crop yet.', 'NPC Book'); return; }
+        const cropped = await cropImageUrl(cur, false);
+        if (cropped) { libState.draftPortrait = cropped; showDraft(); }
+    };
     ed.on('click.npcb', '.npcb-ed-portrait, .npcb-ed-setimg', (e) => {
         e.stopPropagation();
         openPortraitMenu(e.currentTarget, {
             local: () => ed.find('.npcb-ed-file').trigger('click'),
             server: async () => usePicked(await openServerImagePicker()),
-            crop: async () => {
-                const cur = libState.draftPortrait === null ? (lib()[t.id]?.portrait || '') : libState.draftPortrait;
-                if (!cur) { toastr.info('No portrait to crop yet.', 'NPC Book'); return; }
-                const cropped = await cropImageUrl(cur, false);
-                if (cropped) { libState.draftPortrait = cropped; showDraft(); }
-            },
+            crop: cropDraft,
             generate: isNew ? null : () => { toastr.info(`Generating a portrait for ${t.name}…`, 'NPC Book'); ensurePortrait(t.id, { force: true }); },
             remove: () => { libState.draftPortrait = ''; showDraft(); },
         });
     });
-    ed.on('click.npcb', '.npcb-ed-cropimg', async () => {
-        const cur = libState.draftPortrait === null ? (lib()[t.id]?.portrait || '') : libState.draftPortrait;
-        if (!cur) { toastr.info('No portrait to crop yet.', 'NPC Book'); return; }
-        const cropped = await cropImageUrl(cur, false);
-        if (cropped) { libState.draftPortrait = cropped; showDraft(); }
-    });
+    ed.on('click.npcb', '.npcb-ed-cropimg', cropDraft);
     ed.on('change.npcb', '.npcb-ed-file', async (e) => {
         const file = e.target.files?.[0];
         e.target.value = '';

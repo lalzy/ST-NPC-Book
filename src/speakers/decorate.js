@@ -2,7 +2,7 @@
 
 import { hasChat } from '../core/context.js';
 import { allTemplates } from '../core/libraries.js';
-import { lib, settings } from '../core/settings.js';
+import { settings } from '../core/settings.js';
 import { initials } from '../core/utils.js';
 import { resolveRef } from '../logic/matching.js';
 import { normColor } from '../logic/text.js';

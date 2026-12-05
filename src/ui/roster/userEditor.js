@@ -5,7 +5,7 @@ import { ctx } from '../../core/context.js';
 import { outfitCatalog } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
 import { settings } from '../../core/settings.js';
-import { clone, esc } from '../../core/utils.js';
+import { clone, esc, selectOptions } from '../../core/utils.js';
 import { resolveOutfit } from '../../logic/outfit.js';
 import { currentUser, personaData, personaKey, setUserInScene } from '../../scene/persona.js';
 import { writeCurrentScene } from '../../scene/roster.js';
@@ -27,11 +27,6 @@ export function openUserEditor(anchor) {
     const c = ctx();
     const s = settings();
     const u = clone(currentUser());
-    const opts = (list, cur) => {
-        const all = [...list];
-        if (cur && !all.includes(cur)) all.unshift(cur);
-        return all.map(x => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('');
-    };
     const ava = personaKey() ? `<img class="npcb-ava npcb-ava-md" src="${esc(getUserAvatar(personaKey()))}">` : avatarHtml(null, c.name1, 'npcb-ava-md');
     // Extra tabs (sceneTabs, API 14): this chat's copy of your data of each extension (the persona's until the chat has
     // its own), saved to this chat with Save. The persona is never written from a chat.
@@ -46,7 +41,7 @@ export function openUserEditor(anchor) {
         <div class="npcb-tabpane" data-pane="state">
         <div class="menu_button npcb-u-scene" style="width:auto; white-space:nowrap;"></div>
         ${lockedStateHtml(lockedTraits(u, 'user', userExt(u), { forState: true }))}
-        <label>Current posture<select class="text_pole npcb-u-posture">${opts(s.postures, u.posture)}</select></label>
+        <label>Current posture<select class="text_pole npcb-u-posture">${selectOptions(s.postures, u.posture)}</select></label>
         <div class="npcb-doll-host"></div>
         </div>
         ${st.panes}

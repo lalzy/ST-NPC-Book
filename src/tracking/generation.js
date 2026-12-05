@@ -13,7 +13,7 @@ import { clone, sig } from '../core/utils.js';
 import { attachInstance, cloneScene, toScene } from '../logic/instances.js';
 import { resolveRef } from '../logic/matching.js';
 import { applyOutfitChange, normOutfitChange, resolveOutfit } from '../logic/outfit.js';
-import { cleanId, normalize, pickEnum, slugify } from '../logic/text.js';
+import { cleanId, normalize, slugify } from '../logic/text.js';
 import { closestEnum } from '../logic/enumMatch.js';
 import { nameMentioned, remapSpeakerIds, renameInText, sanitizeSpeakerTags } from '../logic/rename.js';
 import { applyTracker, findLookups, isTempId } from '../logic/trackerApply.js';

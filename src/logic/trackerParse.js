@@ -3,8 +3,6 @@
 
 import { dropEmptyFenceAt, matchBracket, parseLenientJson, runsToEnd, salvageObjects } from './json.js';
 
-export const TRACKER_TAG = 'npcs';
-
 function toTrackerList(json) {
     if (json && typeof json === 'object' && !Array.isArray(json)) {
         // A wrapper object ({"npcs": [...]}, {"characters": [...], "new": [...]}): use every list of entries in it.

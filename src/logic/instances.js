@@ -39,7 +39,7 @@ export function activeInstances(scene) {
  * A new instance: a 1:1 copy of the template at this moment, plus the starting live state.
  * onCreate(instance, template), if given, may adjust it (sister extensions set up their per-chat data there).
  */
-export function instanceFromTemplate(template, { postures = [], states = [], conditions = ['Worn'], onCreate = null } = {}) {
+export function instanceFromTemplate(template, { postures = [], states = [], onCreate = null } = {}) {
     const card = JSON.parse(JSON.stringify(template));
     for (const k of TEMPLATE_ONLY_KEYS) delete card[k];
     const outfit = startingOutfit(template);

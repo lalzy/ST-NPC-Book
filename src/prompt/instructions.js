@@ -6,7 +6,7 @@ import { extsWith, pipe } from '../core/extHooks.js';
 import { fieldInstructions, fieldKey, identityFieldPrompts } from '../core/fields.js';
 import { extensions } from '../core/runtime.js';
 import { allTemplates } from '../core/libraries.js';
-import { lib, settings } from '../core/settings.js';
+import { settings } from '../core/settings.js';
 import { resolveRef } from '../logic/matching.js';
 import { SLOTS } from '../logic/slots.js';
 import { normalize } from '../logic/text.js';

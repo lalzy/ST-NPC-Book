@@ -5,7 +5,7 @@ import { attachInstance, cloneScene, instanceFromTemplate, unusedTemplates } fro
 import { identityCandidates, resolveEntry } from './matching.js';
 import { applyOutfitChange, normOutfitChange, resolveOutfit } from './outfit.js';
 import { PROFILE_TRAIT_KEYS, profileFromEntry } from './profile.js';
-import { cleanId, normalize, pickEnum, uniqueId } from './text.js';
+import { cleanId, normalize, uniqueId } from './text.js';
 import { closestEnum } from './enumMatch.js';
 
 /** The placeholder id the LLM gives a new character ("to_be_allocated", "to_be_allocated_2", …): replaced with the real id. */

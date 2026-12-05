@@ -8,7 +8,7 @@ import { lib, save, settings } from './core/settings.js';
 import { customFields, customSections, fieldKey, fieldValue, sourceValue } from './core/fields.js';
 import { allTemplates, anyTemplate, idTaken, isRepeatable, libraryOf } from './core/libraries.js';
 import { traitsOf } from './core/lockedTraits.js';
-import { clone, esc, indent, initials, xa, xt } from './core/utils.js';
+import { clone, esc, indent, initials, xa, xt, downloadJson } from './core/utils.js';
 import { cloneScene, templateFingerprints } from './logic/instances.js';
 import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseLenientJson } from './logic/json.js';
 import { resolveRef } from './logic/matching.js';
@@ -63,8 +63,9 @@ import { playCutscene } from './ui/cutscene.js';
  *     the NPC Library's New buttons say why); NPCs already made can still be added, and the LLM's new NPCs still come in.
  *  24 added playCutscene({ title, prompt, text }) -> Promise<text>: a scene narrated on its own by the story LLM, on top of
  *     everything until closed (nothing written to the chat). Only other extensions start one (Progression's milestones).
+ *  25 added util.downloadJson(obj, filename): save an object as a JSON file (sister extensions' exports).
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 24;
+export const API_VERSION = 25;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -307,7 +308,7 @@ export function exposePublicApi() {
         openSheet,
         openPersonaCharacter,
         saveSettings: save,
-        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt },
+        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson },
         /** Clothing model shared by the paperdoll, the tracker and sister extensions (items: {id, name, slots, condition?, note?}). */
         clothing: { SLOTS, SLOT_LABEL, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots, findItem, findItemLoose, makeItem, wearItem, outfitBySlot, resolveOutfit, applyClothing, exposureSummary },
         /** NPC Book's UI building blocks, so sister extensions look the same without copying them. */

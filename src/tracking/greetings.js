@@ -3,7 +3,7 @@
 import { MODULE } from '../constants.js';
 import { ctx, hasChat, meta } from '../core/context.js';
 import { claimedEntryKeys, outfitCatalog, runEntryHooks, transformEntry } from '../core/extHooks.js';
-import { lib, settings } from '../core/settings.js';
+import { settings } from '../core/settings.js';
 import { allTemplates } from '../core/libraries.js';
 import { clone, esc, sig } from '../core/utils.js';
 import { applyCastOverrides, extractCharacterList } from '../logic/castList.js';

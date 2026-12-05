@@ -1,7 +1,7 @@
 // NPC Book — pure logic (no DOM / no SillyTavern imports). Testable in Node.
 // Identity matching: resolves tracker entries and references to library NPCs.
 
-import { normalize } from './text.js';
+import { normalize, editDistance } from './text.js';
 
 const STOPWORDS = new Set(['the', 'and', 'a', 'an', 'of', 'to', 'in', 'on', 'at', 'is', 'was', 'with', 'for', 'her', 'his', 'she', 'he', 'they', 'year', 'years', 'old', 'yo']);
 
@@ -117,22 +117,6 @@ export function resolveRef(ref, library) {
     return hit ? hit.id : null;
 }
 
-/** Edit distance between two strings (Levenshtein). */
-function editDistance(a, b) {
-    if (a === b) return 0;
-    if (!a.length) return b.length;
-    if (!b.length) return a.length;
-    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-    for (let i = 1; i <= a.length; i++) {
-        const cur = [i];
-        for (let j = 1; j <= b.length; j++) {
-            cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-        }
-        prev = cur;
-    }
-    return prev[b.length];
-}
-
 function ratio(a, b) {
     const n = Math.max(a.length, b.length);
     return n ? 1 - editDistance(a, b) / n : 0;
@@ -224,9 +208,4 @@ export function identityCandidates(entry, pool, { min = 0.7, limit = 5 } = {}) {
     }
     out.sort((a, b) => b.score - a.score || String(pool[a.id].name).localeCompare(String(pool[b.id].name)));
     return out.slice(0, limit);
-}
-
-/** Name-only matches (kept for callers that have no identity data). Returns [{ id, score }]. */
-export function nameCandidates(name, pool, opts) {
-    return identityCandidates({ name }, pool, opts).filter(c => c.name >= (opts?.min ?? 0.7)).map(c => ({ id: c.id, score: c.name }));
 }

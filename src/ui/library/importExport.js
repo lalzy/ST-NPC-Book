@@ -3,7 +3,7 @@
 import { normFolder, registerFolder } from '../../core/folders.js';
 import { lib, save } from '../../core/settings.js';
 import { idTaken } from '../../core/libraries.js';
-import { clone } from '../../core/utils.js';
+import { clone, downloadJson } from '../../core/utils.js';
 import { downscaleUrl, uploadPortrait } from '../../images/imageTools.js';
 import { ID_PATTERN, slugify, uniqueId } from '../../logic/text.js';
 import { renderRoster } from '../roster/rosterBar.js';
@@ -25,12 +25,7 @@ export async function exportNpcs(list, filename) {
     if (!list.length) return;
     const npcs = [];
     for (const t of list) npcs.push(await portableNpc(t));
-    const blob = new Blob([JSON.stringify({ npcbook: 1, npcs }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    downloadJson({ npcbook: 1, npcs }, filename);
 }
 
 export function exportLibrary() {
