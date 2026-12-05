@@ -21,7 +21,8 @@ function valuesMatch(a, b, numericTolerance) {
     }
     const A = normalize(a), B = normalize(b);
     if (!A || !B) return false;
-    if (A === B || A.includes(B) || B.includes(A)) return true;
+    // whole words only: "male" is not in "female"
+    if (A === B || ` ${A} `.includes(` ${B} `) || ` ${B} `.includes(` ${A} `)) return true;
     const wa = words(a), wb = new Set(words(b));
     if (!wa.length) return false;
     const hit = wa.filter(w => wb.has(w)).length;

@@ -95,7 +95,7 @@ test('a new character without a name gets one from its id; ids never collide wit
     assert.equal(r.created[1].id, 'lily_2', 'Lily the blacksmith is not the barmaid');
 });
 
-test('a male "Lily" is not the female Lily card', { todo: 'traitScore: "male" matches "female" (substring), so the female card is linked' }, () => {
+test('a male "Lily" is not the female Lily card', () => {
     const r = applyTracker([{ name: 'Lily', traits: { gender: 'male' } }], emptyScene(), base());
     assert.equal(r.created[0]?.id, 'lily_2');
 });
