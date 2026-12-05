@@ -64,8 +64,10 @@ import { playCutscene } from './ui/cutscene.js';
  *  24 added playCutscene({ title, prompt, text }) -> Promise<text>: a scene narrated on its own by the story LLM, on top of
  *     everything until closed (nothing written to the chat). Only other extensions start one (Progression's milestones).
  *  25 added util.downloadJson(obj, filename): save an object as a JSON file (sister extensions' exports).
+ *  26 added text on onTrackerEntry (from the tracker): { user, reply }, the player's last message and the reply itself
+ *     (its tracker block cut out), for extensions that read the story (Progression's narrative milestones).
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 25;
+export const API_VERSION = 26;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -178,7 +180,7 @@ export function exposePublicApi() {
          *         sceneXml?({kind, name, id, template, instance, data}) -> string,
          *         instructions?({autoCreate}) -> string, placeholders?: { KEY: () -> string },
          *         fromTracker?(entry, template) -> data,
-         *         onTrackerEntry?({kind, source, id, name, entry, data, isNew, instance?}) -> data | undefined,
+         *         onTrackerEntry?({kind, source, id, name, entry, data, isNew, instance?, text?}) -> data | undefined,
          *         transformEntry?(entry, {source, messageIndex}) -> entry | null | undefined, entryKeys?: [string],
          *         transformInstructions?(text, info) -> text, transformScene?(text, info) -> text,
          *         transformReply?(text, {messageIndex, swipeId, type}) -> text,

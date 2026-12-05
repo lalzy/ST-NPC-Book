@@ -211,6 +211,10 @@ export async function processLastMessage() {
                 // Sister extensions may rewrite or drop entries first (transformEntry); without any, this is ex.json itself.
                 const entries = transformEntries(ex.json, { source: 'tracker', messageIndex: idx });
                 const userEntry = entries.find(isUserEntry);
+                // the reply's messages, for sister extensions that read the story (onTrackerEntry `text`): the player's
+                // last message before it and the reply itself (its tracker block already cut out)
+                const userMsg = [...chat.slice(0, idx)].reverse().find(m => m?.is_user && !m.is_system);
+                const text = { user: String(userMsg?.mes ?? ''), reply: String(msg.mes ?? '') };
                 if (userEntry && s.trackUser) {
                     const p = personaData();
                     const u = clone(postUser);
@@ -227,7 +231,7 @@ export async function processLastMessage() {
                 if (userEntry) {
                     const u = clone(postUser);
                     let touched = false;
-                    runEntryHooks({ kind: 'user', source: 'tracker', id: 'user', name: c.name1, entry: userEntry, isNew: false, user: u },
+                    runEntryHooks({ kind: 'user', source: 'tracker', id: 'user', name: c.name1, entry: userEntry, isNew: false, user: u, text },
                         (x) => u.ext?.[x] ?? personaData().ext?.[x],
                         (x, d) => { u.ext = u.ext || {}; u.ext[x] = d; touched = true; });
                     if (touched) postUser = u;
@@ -276,7 +280,7 @@ export async function processLastMessage() {
                     },
                     // Sister extensions read every entry into their data on this chat's instance (rolls back with swipes).
                     onEntry: (inst, entry, { isNew }, scene) => runEntryHooks(
-                        { kind: 'char', source: 'tracker', id: inst.id, name: inst.name, entry, isNew, instance: inst, scene },
+                        { kind: 'char', source: 'tracker', id: inst.id, name: inst.name, entry, isNew, instance: inst, scene, text },
                         (x) => inst.ext?.[x],
                         (x, d) => { inst.ext = inst.ext || {}; inst.ext[x] = d; }),
                     // Known clothing (e.g. a sister extension's wardrobe); without one, any clothing can be worn.

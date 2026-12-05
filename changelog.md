@@ -1,5 +1,6 @@
 # 0.9.4
 - Fixing dead paths, UTs etc.
+- API change allowing NPCBook to send user/LLM messages to other extensions
 
 # 0.9.3
 - API Changes (including hooking for a "cutscene" system)
