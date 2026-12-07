@@ -231,9 +231,21 @@ export async function processLastMessage() {
                 if (userEntry) {
                     const u = clone(postUser);
                     let touched = false;
+                    const liveUser = currentUser();
+                    const beforeExt = clone(liveUser?.ext || {});
                     runEntryHooks({ kind: 'user', source: 'tracker', id: 'user', name: c.name1, entry: userEntry, isNew: false, user: u, text },
                         (x) => u.ext?.[x] ?? personaData().ext?.[x],
                         (x, d) => { u.ext = u.ext || {}; u.ext[x] = d; touched = true; });
+                    // If a sister extension (e.g. Progression narrative milestone) wrote another extension's ext data
+                    // directly to the live user copy during onTrackerEntry, pull those writes into postUser so they aren't overwritten.
+                    const afterUser = currentUser();
+                    for (const [ek, ev] of Object.entries(afterUser?.ext || {})) {
+                        if (JSON.stringify(ev) !== JSON.stringify(beforeExt[ek])) {
+                            u.ext = u.ext || {};
+                            u.ext[ek] = clone(ev);
+                            touched = true;
+                        }
+                    }
                     if (touched) postUser = u;
                 }
                 // Characters the LLM brought in whose name is close to someone known: the user decides who they are.
@@ -279,10 +291,20 @@ export async function processLastMessage() {
                         }
                     },
                     // Sister extensions read every entry into their data on this chat's instance (rolls back with swipes).
-                    onEntry: (inst, entry, { isNew }, scene) => runEntryHooks(
-                        { kind: 'char', source: 'tracker', id: inst.id, name: inst.name, entry, isNew, instance: inst, scene, text },
-                        (x) => inst.ext?.[x],
-                        (x, d) => { inst.ext = inst.ext || {}; inst.ext[x] = d; }),
+                    onEntry: (inst, entry, { isNew }, scene) => {
+                        const liveBefore = clone(currentScene()?.instances?.[inst.id]?.ext || {});
+                        runEntryHooks(
+                            { kind: 'char', source: 'tracker', id: inst.id, name: inst.name, entry, isNew, instance: inst, scene, text },
+                            (x) => inst.ext?.[x],
+                            (x, d) => { inst.ext = inst.ext || {}; inst.ext[x] = d; });
+                        const liveAfter = currentScene()?.instances?.[inst.id]?.ext || {};
+                        for (const [ek, ev] of Object.entries(liveAfter)) {
+                            if (JSON.stringify(ev) !== JSON.stringify(liveBefore[ek])) {
+                                inst.ext = inst.ext || {};
+                                inst.ext[ek] = clone(ev);
+                            }
+                        }
+                    },
                     // Known clothing (e.g. a sister extension's wardrobe); without one, any clothing can be worn.
                     catalogFor: (inst) => (s.trackOutfits ? outfitCatalog({ source: 'tracker', kind: 'char', id: inst.id, subject: inst, ext: inst.ext || {} }) : { items: [], strict: false }),
                     onCreate: instanceOpts().onCreate,
