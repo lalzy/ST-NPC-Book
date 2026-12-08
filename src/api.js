@@ -17,7 +17,7 @@ import { SLOTS, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots } from
 import { cleanId, normalize, pickEnum, slugify, uniqueId } from './logic/text.js';
 import { closestEnum } from './logic/enumMatch.js';
 import { updateAutoInjection } from './prompt/injection.js';
-import { currentUser, personaData, personaIdentity, personaKey } from './scene/persona.js';
+import { currentUser, personaData, personaIdentity, personaKey, userIdentity } from './scene/persona.js';
 import { addToScene, currentScene, currentRoster, findInstance, markDead, promptScene, removeFromScene, rosterAtMessage, writeCurrentScene } from './scene/roster.js';
 import { avatarHtml } from './ui/avatar.js';
 import { injectStyle } from './ui/injectStyle.js';
@@ -33,6 +33,7 @@ import { openInstanceExtSheet } from './ui/roster/instanceExtSheet.js';
 import { isEnemy, renderRoster } from './ui/roster/rosterBar.js';
 import { bindTabs } from './ui/tabs.js';
 import { playCutscene } from './ui/cutscene.js';
+import { readFileAsDataUrl, uploadImage } from './images/imageTools.js';
 import { librariesSection, mountRulesTemplates, rulesSection, tabSection } from './ui/ttrpgRules.js';
 
 /** API version. 6 added: onTrackerEntry, transformEntry, entryKeys, placeholders, transformInstructions, transformScene,
@@ -70,8 +71,14 @@ import { librariesSection, mountRulesTemplates, rulesSection, tabSection } from 
  *  27 added ttrpgRules: the TTRPG Rules drawer (rules templates, libraries, tabs of their own) is NPC Book's; sister
  *     extensions add to it through mountTemplates, rulesSection, librariesSection and tabSection. Also
  *     getPersonaIdentity: the persona's gender, sexuality and sexual experience (only the gender goes to the LLM).
+ *  28 added sceneButtons: more than one scene-bar icon per extension.
+ *  29 added util.uploadImage(dataUrl, name, folder) -> Promise<path> and util.readFileAsDataUrl(file): sister
+ *     extensions keep pictures (Travel's maps) on the server as NPC Book keeps portraits.
+ *  30 the persona's identity is a template, like an NPC card: set in Persona Management, copied by each chat's user
+ *     (set on the user card), synced on request. getPersonaIdentity() gives this chat's user's, getPersonaIdentity({ scope:
+ *     'persona' }) the persona's own.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 27;
+export const API_VERSION = 30;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -189,11 +196,13 @@ export function exposePublicApi() {
          *         transformInstructions?(text, info) -> text, transformScene?(text, info) -> text,
          *         transformReply?(text, {messageIndex, swipeId, type}) -> text,
          *         sceneButton?: { icon() -> 'fa-…', title() -> string, active?() -> bool, onClick(anchorEl) },
+         *         sceneButtons?: [ the same, one per icon ] (API 28),
          *         fields?: [{ name, place?: 'root'|'identity'|'profile'|<section id>, before?, after?, type?: 'string'|'number'|'boolean', prompt?, key?, placeholder?, instruction?, dependsOn?, derive? }],
          *         sections?: [{ id, label, hint?, before?, after?, prompt? }],
          *         lockedTraits?({ scope, card, data }) -> { [trait key]: value } | null,
          *         newNpcBlocked?() -> '' | reason }
          * sceneButton adds an icon to the scene bar head (next to Add NPC / Folder); active() === false dims it.
+         * sceneButtons (API 28) adds several, after sceneButton.
          * Call refreshScene() after changing what it shows.
          * Card/persona `data` objects are mutable drafts; NPC Book saves them when the user presses Save.
          * Registering the same id again replaces the earlier definition.
@@ -300,8 +309,11 @@ export function exposePublicApi() {
         resolveNpc: (ref) => (hasChat() ? findInstance(ref)?.id : null) ?? resolveRef(ref, allTemplates()),
         /** This chat's user state (posture, outfit, and `ext` once an extension wrote per-chat user data), or null. */
         getUser: () => (hasChat() ? clone(currentUser()) : null),
-        /** The persona's { gender, sexuality, sexualExperience } ('' when not filled; the same in every chat). */
-        getPersonaIdentity: () => personaIdentity(),
+        /**
+         * { gender, sexuality, sexualExperience } ('' when not filled): this chat's user (its copy of the persona's), or
+         * with { scope: 'persona' } (and outside a chat) the persona's own (the template new chats copy).
+         */
+        getPersonaIdentity: ({ scope } = {}) => (scope !== 'persona' && hasChat() ? userIdentity() : personaIdentity()),
         getExtData,
         setExtData,
         pushExtToTemplate,
@@ -316,7 +328,7 @@ export function exposePublicApi() {
         openSheet,
         openPersonaCharacter,
         saveSettings: save,
-        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson },
+        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson, uploadImage, readFileAsDataUrl },
         /** Clothing model shared by the paperdoll, the tracker and sister extensions (items: {id, name, slots, condition?, note?}). */
         clothing: { SLOTS, SLOT_LABEL, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots, findItem, findItemLoose, makeItem, wearItem, outfitBySlot, resolveOutfit, applyClothing, exposureSummary },
         /** NPC Book's UI building blocks, so sister extensions look the same without copying them. */

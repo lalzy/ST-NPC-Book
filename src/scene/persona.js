@@ -4,6 +4,7 @@ import { user_avatar } from '../../../../../personas.js';
 import { ctx, meta } from '../core/context.js';
 import { runtime } from '../core/runtime.js';
 import { settings } from '../core/settings.js';
+import { PERSONA_SYNC, identityOf, templateChanges, userIdentityFromPersona } from '../logic/instances.js';
 import { startingOutfit } from '../logic/outfit.js';
 import { snapOf } from './roster.js';
 
@@ -19,7 +20,7 @@ function freshUser(prev) {
     const s = settings();
     const p = personaData();
     const outfit = startingOutfit(p);
-    return { persona: personaKey(), posture: prev?.posture ?? s.postures[0] ?? '', outfit, dressed: outfit.length > 0, absent: !!prev?.absent };
+    return { persona: personaKey(), posture: prev?.posture ?? s.postures[0] ?? '', outfit, dressed: outfit.length > 0, absent: !!prev?.absent, ...userIdentityFromPersona(p) };
 }
 /**
  * Make a stored user state usable for the current persona.
@@ -34,13 +35,17 @@ export function adaptUser(u) {
     return u;
 }
 /**
- * Who the persona is: gender, sexuality and sexual experience ('' when not filled). The persona's own, the same in
- * every chat. Only the gender is sent to the LLM; sister extensions read all three (getPersonaIdentity).
+ * Who the persona is: gender, sexuality and sexual experience ('' when not filled). The persona (Persona Management)
+ * is the template: a chat's user copies it when the chat starts, then keeps its own (set on the user card) until it
+ * is synced, like an NPC instance and its card. Only the gender is sent to the LLM.
  */
-export function personaIdentity(key = personaKey()) {
-    const p = personaData(key);
-    return { gender: String(p.gender ?? '').trim(), sexuality: String(p.sexuality ?? '').trim(), sexualExperience: String(p.sexualExperience ?? '').trim() };
-}
+export function personaIdentity(key = personaKey()) { return identityOf(personaData(key)); }
+
+/** Who the chat's user is (its own copy of the persona's identity). */
+export function userIdentity(u = currentUser()) { return identityOf(u); }
+
+/** Persona identity groups changed since this chat's user copied (or last synced) them, [] when none. */
+export function pendingPersonaChanges(u = currentUser()) { return templateChanges(u, personaData(), PERSONA_SYNC); }
 export function currentUser() {
     const chat = ctx().chat || [];
     for (let i = chat.length - 1; i >= 0; i--) {

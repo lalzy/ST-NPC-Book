@@ -5,11 +5,12 @@ import { HEX_RE } from '../../constants.js';
 import { ctx, hasChat } from '../../core/context.js';
 import { chatNewNpcFolder, newNpcFolder } from '../../core/folders.js';
 import { extensions } from '../../core/runtime.js';
+import { sceneButtonsOf } from '../../core/extHooks.js';
 import { save, settings } from '../../core/settings.js';
 import { esc } from '../../core/utils.js';
 import { ensurePortrait } from '../../portraits/portraitQueue.js';
 import { updateAutoInjection } from '../../prompt/injection.js';
-import { currentUser, personaKey, setUserInScene, userInScene } from '../../scene/persona.js';
+import { currentUser, pendingPersonaChanges, personaKey, setUserInScene, userInScene } from '../../scene/persona.js';
 import { currentRoster, writeCurrentScene } from '../../scene/roster.js';
 import { avatarHtml } from '../avatar.js';
 import { showTrackerBlock } from '../trackerBlock.js';
@@ -40,8 +41,9 @@ export function ensureRosterBar() {
     bar.on('click', '.npcb-roster-folder', (e) => { e.stopPropagation(); openNewNpcFolderMenu(e.currentTarget); });
     bar.on('click', '.npcb-roster-extbtn', (e) => {
         e.stopPropagation();
-        const ext = extensions.get(String($(e.currentTarget).data('ext')));
-        try { ext?.sceneButton?.onClick?.(e.currentTarget); } catch (err) { console.warn(`[NPC Book] ${ext?.id} scene button failed`, err); }
+        const id = String($(e.currentTarget).data('ext'));
+        const hit = sceneButtonsOf().find(x => x.ext.id === id && x.i === Number($(e.currentTarget).data('btn')));
+        try { hit?.button.onClick(e.currentTarget); } catch (err) { console.warn(`[NPC Book] ${id} scene button failed`, err); }
     });
     bar.on('click', '.npcb-roster-block', (e) => { e.stopPropagation(); showTrackerBlock(); });
     bar.on('click', '.npcb-roster-cards .npcb-card', (e) => { e.stopPropagation(); openInstanceEditor($(e.currentTarget).data('id'), e.currentTarget); });
@@ -107,8 +109,9 @@ export function renderRoster() {
         // Out of the scene: faded avatar and "not in scene". Inline styles so SillyTavern's own CSS can't override them.
         const fade = inScene ? '' : ' style="opacity:.35 !important; filter:grayscale(1) !important;"';
         const sub = inScene ? esc(u.posture || '') : '<i>not in scene</i>';
+        const changed = pendingPersonaChanges(u).length > 0;
         const btn = `<div class="npcb-user-scene fa-solid ${inScene ? 'fa-door-open' : 'fa-right-to-bracket'}" title="${inScene ? 'Leave the scene' : 'Place yourself in the scene'}" style="position:absolute; top:0; right:0; font-size:.75em; padding:3px; border-radius:6px; background:var(--SmartThemeBlurTintColor, #222); cursor:pointer; opacity:.85;"></div>`;
-        us.show().html(`<div class="npcb-card npcb-user-card${inScene ? '' : ' npcb-user-out'}" style="position:relative;" title="${esc(c.name1)} (you · persona · ${inScene ? 'in-scene' : 'not-in-scene'})"><div class="npcb-user-ava"${fade}>${ava}</div><div class="npcb-card-name"${inScene ? '' : ' style="opacity:.6"'}>${esc(c.name1)}</div><div class="npcb-card-sub">${sub}</div>${btn}</div>`);
+        us.show().html(`<div class="npcb-card npcb-user-card${inScene ? '' : ' npcb-user-out'}" style="position:relative;" title="${esc(c.name1)} (you · persona · ${inScene ? 'in-scene' : 'not-in-scene'})${changed ? '\n⟳ Persona changed (click, then Sync)' : ''}">${changed ? '<span class="npcb-card-sync fa-solid fa-rotate"></span>' : ''}<div class="npcb-user-ava"${fade}>${ava}</div><div class="npcb-card-name"${inScene ? '' : ' style="opacity:.6"'}>${esc(c.name1)}</div><div class="npcb-card-sub">${sub}</div>${btn}</div>`);
     } else us.hide().empty();
     updateAutoInjection();
 }
@@ -129,17 +132,15 @@ export function isEnemy(inst) {
     return inst?.enemy === true || inst?.kind === 'enemy';
 }
 
-/** Scene bar buttons added by sister extensions (registerExtension({ sceneButton })). */
+/** Scene bar buttons added by sister extensions (registerExtension({ sceneButton, sceneButtons })). */
 function renderExtButtons(host) {
     const out = [];
-    for (const ext of extensions.values()) {
-        const b = ext.sceneButton;
-        if (!b || typeof b.onClick !== 'function') continue;
+    for (const { ext, i, button: b } of sceneButtonsOf()) {
         try {
             const icon = String((typeof b.icon === 'function' ? b.icon() : b.icon) || 'fa-puzzle-piece');
             const title = String((typeof b.title === 'function' ? b.title() : b.title) || ext.label || ext.id);
             const off = typeof b.active === 'function' && b.active() === false;
-            out.push(`<span class="npcb-roster-extbtn fa-solid ${esc(icon)}${off ? ' npcb-ext-off' : ''}" data-ext="${esc(ext.id)}" title="${esc(title)}"></span>`);
+            out.push(`<span class="npcb-roster-extbtn fa-solid ${esc(icon)}${off ? ' npcb-ext-off' : ''}" data-ext="${esc(ext.id)}" data-btn="${i}" title="${esc(title)}"></span>`);
         } catch (e) { console.warn(`[NPC Book] ${ext.id} scene button failed`, e); }
     }
     host.html(out.join(''));

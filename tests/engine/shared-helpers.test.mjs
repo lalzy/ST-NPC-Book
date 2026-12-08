@@ -19,3 +19,11 @@ test('selectOptions: the current value selected; a value not in the list is put 
     assert.equal(selectOptions(['Calm'], 'Old <x>'), '<option value="Old &lt;x&gt;" selected>Old &lt;x&gt;</option><option value="Calm" >Calm</option>');
     assert.equal(selectOptions(['Calm'], ''), '<option value="Calm" >Calm</option>');
 });
+
+test('imageUploadBody: a data URL as SillyTavern\'s image upload takes it, in the given folder (API 29)', async () => {
+    const { imageUploadBody } = await import('../../src/images/imageTools.js');
+    assert.deepEqual(imageUploadBody('data:image/jpeg;base64,QUJD', 'Valoria Map', 'npc-book-travel', 5),
+        { image: 'QUJD', format: 'jpg', ch_name: 'npc-book-travel', filename: 'valoria_map_5' });
+    assert.equal(imageUploadBody('data:image/png;base64,QQ==', 'x').ch_name, 'npc-book');
+    assert.throws(() => imageUploadBody('https://x/y.png', 'x'));
+});

@@ -1,4 +1,4 @@
-// Persona character window (starting outfit + sister-extension sheets) and its Persona Management button.
+// Persona character window (identity, starting outfit + sister-extension sheets) and its Persona Management button.
 
 import { getUserAvatar } from '../../../../../../personas.js';
 import { ctx, hasChat } from '../../core/context.js';
@@ -8,15 +8,17 @@ import { save } from '../../core/settings.js';
 import { clone, esc } from '../../core/utils.js';
 import { resolveOutfit, startingOutfit } from '../../logic/outfit.js';
 import { updateAutoInjection } from '../../prompt/injection.js';
-import { currentUser, personaData, personaKey } from '../../scene/persona.js';
+import { currentUser, personaData, personaIdentity, personaKey } from '../../scene/persona.js';
+import { identityInputsHtml, readIdentityInputs } from './identityInputs.js';
 import { writeCurrentScene } from '../../scene/roster.js';
 import { avatarHtml } from '../avatar.js';
 import { bindTabs } from '../tabs.js';
 import { mountPaperdoll } from '../wardrobe/paperdoll.js';
 
 /**
- * Persona character editor: starting outfit and every sister-extension sheet (e.g. a stat sheet), in one window.
- * scope 'persona' (Persona Management): the persona, the blueprint new chats start from.
+ * Persona character editor: identity, starting outfit and every sister-extension sheet (e.g. a stat sheet), in one window.
+ * scope 'persona' (Persona Management): the persona, the blueprint new chats start from (identity and starting outfit
+ * only here: a chat's user has its own copy of the identity, set on the user card and synced from the persona).
  * scope 'user' (from the open chat): this chat's copy of your sheets only. The persona is written only when you tick
  * "Also save to your persona".
  */
@@ -29,7 +31,7 @@ export async function openPersonaCharacter(tab = 'outfit', { scope = 'persona' }
     const u = inChat ? currentUser() : null;
     const draft = clone({ outfit: startingOutfit(p), ext: inChat ? { ...p.ext, ...(u.ext || {}) } : p.ext });
     for (const x of extTabs) if (!draft.ext[x.id]) draft.ext[x.id] = typeof x.defaultData === 'function' ? x.defaultData() : {};
-    if (!tab.startsWith('ext:') || !extTabs.some(x => `ext:${x.id}` === tab)) tab = inChat ? `ext:${extTabs[0].id}` : 'outfit';
+    if (!(tab === 'identity' && !inChat) && (!tab.startsWith('ext:') || !extTabs.some(x => `ext:${x.id}` === tab))) tab = inChat ? `ext:${extTabs[0].id}` : 'outfit';
     const ava = personaKey() ? `<img class="npcb-ava npcb-ava-md" src="${esc(getUserAvatar(personaKey()))}">` : avatarHtml(null, c.name1, 'npcb-ava-md');
     const sub = inChat
         ? 'this chat · changes stay in this chat'
@@ -37,10 +39,14 @@ export async function openPersonaCharacter(tab = 'outfit', { scope = 'persona' }
     const box = $(`<div class="npcb-persona-char">
         <div class="npcb-inst-head">${ava}<div><b>${esc(c.name1)}</b><br><small class="npcb-dim">${sub}</small></div></div>
         <div class="npcb-tabs">
-            ${inChat ? '' : `<div class="npcb-tab ${tab === 'outfit' ? 'active' : ''}" data-tab="outfit">Starting outfit</div>`}
+            ${inChat ? '' : `<div class="npcb-tab ${tab === 'identity' ? 'active' : ''}" data-tab="identity">Identity</div><div class="npcb-tab ${tab === 'outfit' ? 'active' : ''}" data-tab="outfit">Starting outfit</div>`}
             ${extTabs.map(x => `<div class="npcb-tab ${tab === `ext:${x.id}` ? 'active' : ''}" data-tab="ext:${esc(x.id)}">${esc(x.personaSheet.label || x.id)}</div>`).join('')}
         </div>
-        ${inChat ? '' : `<div class="npcb-tabpane" data-pane="outfit" ${tab === 'outfit' ? '' : 'style="display:none"'}>
+        ${inChat ? '' : `<div class="npcb-tabpane" data-pane="identity" ${tab === 'identity' ? '' : 'style="display:none"'}>
+            <small class="npcb-dim">Who your persona is. A new chat copies it; change it for one chat on your scene card. A chat that already started shows Sync on your scene card when this changes.</small>
+            ${identityInputsHtml(personaIdentity())}
+        </div>
+        <div class="npcb-tabpane" data-pane="outfit" ${tab === 'outfit' ? '' : 'style="display:none"'}>
             <small class="npcb-dim">What you wear when a new chat starts (and when you switch to this persona). Click a slot to dress it.</small>
             <div class="npcb-doll-host"></div>
         </div>`}
@@ -78,6 +84,7 @@ export async function openPersonaCharacter(tab = 'outfit', { scope = 'persona' }
         toastr.success(upstream ? `Saved ${c.name1}'s character in this chat and the persona.` : `Saved ${c.name1}'s character in this chat.`, 'NPC Book');
         return;
     }
+    Object.assign(p, readIdentityInputs(box));
     p.outfit = draft.outfit;
     p.ext = draft.ext;
     save();

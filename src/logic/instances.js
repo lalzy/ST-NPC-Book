@@ -97,6 +97,15 @@ export const SYNC_GROUPS = [
     { key: 'profile', label: 'Profile (height, pronouns, sexuality, experience)', fields: ['height', 'pronouns', 'sexuality', 'sexualExperience'] },
 ];
 
+/**
+ * What a sync compares: its fixed groups, and whether each sister extension's data (ext:<id>) is a group too.
+ * NPC_SYNC: an NPC instance and its template card. PERSONA_SYNC: the chat's user and the persona (its template),
+ * for who the persona is (gender, sexuality, sexual experience).
+ */
+export const NPC_SYNC = { groups: SYNC_GROUPS, ext: true };
+export const PERSONA_IDENTITY_FIELDS = ['gender', 'sexuality', 'sexualExperience'];
+export const PERSONA_SYNC = { groups: [{ key: 'identity', label: 'Identity (gender, sexuality, experience)', fields: PERSONA_IDENTITY_FIELDS }], ext: false };
+
 /** Empty values ('' / [] / {} / null / missing) count as the same thing. */
 function norm(v) {
     if (v === undefined || v === null || v === '') return null;
@@ -120,35 +129,35 @@ function hashOf(v) {
 }
 
 /** The value of one sync group on a card or instance. */
-function groupValue(card, key) {
-    if (key.startsWith('ext:')) return card?.ext?.[key.slice(4)];
-    const g = SYNC_GROUPS.find(x => x.key === key);
+function groupValue(card, key, schema) {
+    if (key.startsWith('ext:')) return schema.ext ? card?.ext?.[key.slice(4)] : undefined;
+    const g = schema.groups.find(x => x.key === key);
     if (!g) return undefined;
     if (g.fields.length === 1) return card?.[g.fields[0]];
     return Object.fromEntries(g.fields.map(f => [f, norm(card?.[f])]));
 }
 
-/** Every sync group key that applies to this template (fixed groups + one per extension data entry). */
-export function syncKeys(template) {
-    return [...SYNC_GROUPS.map(g => g.key), ...Object.keys(template?.ext || {}).map(id => `ext:${id}`)];
+/** Every sync group key that applies to this template (fixed groups + one per extension data entry when the schema has them). */
+export function syncKeys(template, schema = NPC_SYNC) {
+    return [...schema.groups.map(g => g.key), ...(schema.ext ? Object.keys(template?.ext || {}).map(id => `ext:${id}`) : [])];
 }
 
 /** { groupKey: hash } of a template's card fields, as an instance stores it (templateSync). */
-export function templateFingerprints(template) {
-    return Object.fromEntries(syncKeys(template).map(k => [k, hashOf(groupValue(template, k))]));
+export function templateFingerprints(template, schema = NPC_SYNC) {
+    return Object.fromEntries(syncKeys(template, schema).map(k => [k, hashOf(groupValue(template, k, schema))]));
 }
 
 /**
  * Sync groups where the template changed since the instance was made or last synced.
  * A group missing from the fingerprint was empty on the template then.
  */
-export function templateChanges(inst, template) {
+export function templateChanges(inst, template, schema = NPC_SYNC) {
     if (!inst || !template) return [];
     const seen = inst.templateSync || {};
-    const keys = new Set([...syncKeys(template), ...Object.keys(seen || {}).filter(k => k.startsWith('ext:'))]);
+    const keys = new Set([...syncKeys(template, schema), ...(schema.ext ? Object.keys(seen).filter(k => k.startsWith('ext:')) : [])]);
     const out = [];
     for (const k of keys) {
-        const now = hashOf(groupValue(template, k));
+        const now = hashOf(groupValue(template, k, schema));
         const before = seen[k] ?? hashOf(undefined);
         if (now !== before) out.push(k);
     }
@@ -159,28 +168,41 @@ export function templateChanges(inst, template) {
  * Pull the chosen groups from the template into the instance (mutates it). Other fields and live state are kept.
  * Every group in `reviewed` (default: the chosen ones) is marked as seen, so it stops showing as changed.
  */
-export function syncFromTemplate(inst, template, keys, reviewed = keys) {
+export function syncFromTemplate(inst, template, keys, reviewed = keys, schema = NPC_SYNC) {
     if (!inst || !template) return inst;
     for (const k of keys || []) {
         if (k.startsWith('ext:')) {
+            if (!schema.ext) continue;
             const id = k.slice(4);
             const v = template.ext?.[id];
             inst.ext = { ...(inst.ext || {}) };
             if (v === undefined) delete inst.ext[id]; else inst.ext[id] = JSON.parse(JSON.stringify(v));
             continue;
         }
-        const g = SYNC_GROUPS.find(x => x.key === k);
+        const g = schema.groups.find(x => x.key === k);
         if (!g) continue;
         for (const f of g.fields) {
             if (template[f] === undefined) delete inst[f];
             else inst[f] = JSON.parse(JSON.stringify(template[f]));
         }
     }
-    const fp = templateFingerprints(template);
+    const fp = templateFingerprints(template, schema);
     const sync = { ...(inst.templateSync || {}) };
     for (const k of new Set([...(keys || []), ...(reviewed || [])])) {
         if (fp[k] !== undefined) sync[k] = fp[k]; else delete sync[k];
     }
     inst.templateSync = sync;
     return inst;
+}
+
+/* ---------- The persona as the user's template ---------- */
+
+/** Who a persona or the chat's user is: { gender, sexuality, sexualExperience }, '' when not filled. */
+export function identityOf(card) {
+    return Object.fromEntries(PERSONA_IDENTITY_FIELDS.map(f => [f, String(card?.[f] ?? '').trim()]));
+}
+
+/** The identity a chat's user starts with: a copy of the persona's, with the fingerprint a later persona change is compared to. */
+export function userIdentityFromPersona(persona) {
+    return { ...identityOf(persona), templateSync: templateFingerprints(persona, PERSONA_SYNC) };
 }

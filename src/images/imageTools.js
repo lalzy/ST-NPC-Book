@@ -42,17 +42,28 @@ export async function cropImageUrl(url, offerFull) {
     try { return await downscaleUrl(String(result), 512); } catch { return String(result); }
 }
 
-export async function uploadPortrait(dataUrl, id) {
+/**
+ * The body SillyTavern's /api/images/upload takes for a data: URL, saved as <folder>/<name>_<time>.<format> under the
+ * user's images. Throws on anything that is not a base64 image data URL.
+ */
+export function imageUploadBody(dataUrl, name, folder = 'npc-book', time = Date.now()) {
     const m = String(dataUrl).match(/^data:image\/(\w+);base64,(.+)$/);
     if (!m) throw new Error('bad data url');
     const format = m[1] === 'jpeg' ? 'jpg' : m[1];
+    return { image: m[2], format, ch_name: String(folder || 'npc-book'), filename: `${slugify(name)}_${time}` };
+}
+
+/** Upload an image (data: URL) to the server; resolves with its served path ("/user/images/…"). Shared (API 29). */
+export async function uploadImage(dataUrl, name, folder = 'npc-book') {
     const res = await fetch('/api/images/upload', {
         method: 'POST',
         headers: ctx().getRequestHeaders(),
-        body: JSON.stringify({ image: m[2], format, ch_name: 'npc-book', filename: `${slugify(id)}_${Date.now()}` }),
+        body: JSON.stringify(imageUploadBody(dataUrl, name, folder)),
     });
     if (!res.ok) throw new Error(`upload ${res.status}`);
     const data = await res.json();
     const p = String(data.path || '').replace(/\\/g, '/');
     return p.startsWith('/') ? p : `/${p}`;
 }
+
+export const uploadPortrait = (dataUrl, id) => uploadImage(dataUrl, id, 'npc-book');

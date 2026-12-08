@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { extensions } from '../../src/core/runtime.js';
 import {
     extsWith, callExt, pipe, newNpcBlock, claimedEntryKeys, runEntryHooks, transformEntry, transformEntries,
-    outfitCatalog, instanceCreated, sheetSaved, sheetLabelOf,
+    outfitCatalog, instanceCreated, sheetSaved, sheetLabelOf, sceneButtonsOf,
 } from '../../src/core/extHooks.js';
 import {
     customSections, customFields, fieldKey, fieldValue, sourceValue, deriveValue, coerceField, arrangeFields,
@@ -229,3 +229,14 @@ test('lockedTraits: an extension\'s values replace the card\'s, under the card\'
         assert.deepEqual(lockedTraits(card, 'template', { sheet: { race: 'orc' } }).Race, 'orc', 'a draft ext overrides');
     } finally { restore(); }
 }));
+
+test('scene-bar buttons: sceneButton, then sceneButtons (API 28), in registration order; ones without onClick left out', () => {
+    const f = () => {};
+    withExts([
+        { id: 'a', sceneButton: { icon: 'fa-a', onClick: f } },
+        { id: 'b', sceneButton: { icon: 'fa-b1', onClick: f }, sceneButtons: [{ icon: 'fa-b2', onClick: f }, { icon: 'fa-none' }, { icon: 'fa-b3', onClick: f }] },
+        { id: 'c', sceneButtons: 'not a list' },
+    ], () => {
+        assert.deepEqual(sceneButtonsOf().map(x => `${x.ext.id}:${x.i}:${x.button.icon}`), ['a:0:fa-a', 'b:0:fa-b1', 'b:1:fa-b2', 'b:3:fa-b3']);
+    });
+});

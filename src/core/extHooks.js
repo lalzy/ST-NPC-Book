@@ -131,3 +131,17 @@ export function sheetLabelOf(ext, info = {}) {
     if (typeof ext?.sheetLabel !== 'function') return ext?.sheetLabel || fallback;
     try { return String(ext.sheetLabel(info) || '') || fallback; } catch (e) { console.warn(`[NPC Book] extension ${ext.id} sheetLabel failed`, e); return fallback; }
 }
+
+/**
+ * Every scene-bar button of every extension, in registration order: [{ ext, i, button }] (i: the button's place in
+ * that extension's list). An extension gives one (`sceneButton`) or several (`sceneButtons`, API 28); both may be set,
+ * `sceneButton` first. A button without onClick is left out.
+ */
+export function sceneButtonsOf() {
+    const out = [];
+    for (const ext of extensions.values()) {
+        const list = [ext?.sceneButton, ...(Array.isArray(ext?.sceneButtons) ? ext.sceneButtons : [])].filter(Boolean);
+        list.forEach((button, i) => { if (typeof button?.onClick === 'function') out.push({ ext, i, button }); });
+    }
+    return out;
+}

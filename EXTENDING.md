@@ -50,7 +50,7 @@ if (window.NPCBook) register(window.NPCBook);
 else document.addEventListener('npcbook:ready', e => register(e.detail), { once: true });
 ```
 
-Check `api.apiVersion` (currently **27**) if you rely on something newer than the version that introduced it (listed in section 9).
+Check `api.apiVersion` (currently **30**) if you rely on something newer than the version that introduced it (listed in section 9).
 
 ---
 
@@ -98,7 +98,7 @@ Every hook is called inside a try/catch. A hook that throws is logged to the con
 | `sceneTabs: [{ id, label, icon?, kinds?, wide?, render(host, ctx) }]` | (API 14) Extra **tabs on the scene cards**: the popover a character in the scene bar opens, for an NPC (next to State and Outfit) and for you (your own card gets a tab bar: State, then these). Any number per extension; works with or without `cardTab` / `chatTab`. | `kinds`: `['char']` (NPC cards), `['user']` (your card) or both (default). `ctx`: on an NPC card `{ data, template, instance, isNew: false, kind: 'char', id, scope: 'instance', tab }`; on your card `{ data, kind: 'user', id: 'user', name, scope: 'persona', subject, tab }`. `data` is a draft of your data for that character (the instance's, or your persona's; `defaultData()` when there is none), shared with your other tabs on that card and with your `chatTab`. The card's Save stores it, then `cardTab.onSave({ id, scope: 'instance', data })` (NPC) or `personaSheet.onSave({ id: 'user', scope: 'persona', data })` (you) runs. `wide: true` widens the popover while the tab is open. `first: true` (API 21): the tab goes before State and the card opens on it (the first such tab when several ask). |
 | `sceneSide(instance)` | Each time the scene bar is drawn, for every character in the scene (API 10). | Return `'enemy'` to show them on the right of the scene bar (after a divider), `'friendly'` for the left, or `undefined` to leave it to others. Without an answer, an instance whose card has `enemy: true` (or `kind: 'enemy'`) is an enemy. The bar only splits while an enemy is present. |
 | `newNpcBlocked()` | `() → '' \| reason` | (API 23) Asked before an NPC is made by hand. A reason forbids it for now: the scene bar's + picker has no **New NPC…** (NPCs already made can still be added), and the NPC Library's New buttons show the reason instead of a blank card. NPCs the LLM brings in are not made by hand and still come in. The character sheet's Playmode uses it. |
-| `sceneButton: { icon, title, active?, onClick(anchorEl) }` | An icon in the scene bar head. | `icon` and `title` are strings or functions returning them (`icon` is a Font Awesome class, such as `'fa-dice-d20'`). `active() === false` dims it. Call `NPCBook.refreshScene()` after changing what it shows. |
+| `sceneButton: { icon, title, active?, onClick(anchorEl) }` / `sceneButtons: [ … ]` | An icon in the scene bar head; `sceneButtons` (API 28) adds several, each with the same members, after `sceneButton`. | `icon` and `title` are strings or functions returning them (`icon` is a Font Awesome class, such as `'fa-dice-d20'`). `active() === false` dims it. Call `NPCBook.refreshScene()` after changing what it shows. |
 
 Icons default to `fa-table-list` (sheets) and `fa-puzzle-piece` (scene buttons).
 
@@ -196,7 +196,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 
 | Member | Description |
 |---|---|
-| `apiVersion` / `version` | `27`. |
+| `apiVersion` / `version` | `30`. |
 | `registerExtension(def)` / `unregisterExtension(id)` | See section 3. |
 | `getScene()` | `{ roster: [{ id, name, instance }], userName }`: who is in the scene now. |
 | `getRosterAt(messageIndex)` | Who was in the scene at a chat message. |
@@ -204,7 +204,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 | `resolveNpc(ref)` | Id for an id or name (such as an `<npc id="…">` the AI wrote): the chat's instances first, then the library. |
 | `getLibrary()` / `getTemplate(id)` | The NPC Library / one card. |
 | `getUser()` | This chat's user state (`posture`, `outfit`, and `ext` once written), or `null`. |
-| `getPersonaIdentity()` | The persona's `{ gender, sexuality, sexualExperience }` (API 27), `''` when not filled. Set on the user card, the same in every chat. Only `gender` is sent to the LLM (`<identity gender="…"/>` in `<user>`, when filled). |
+| `getPersonaIdentity({ scope? })` | `{ gender, sexuality, sexualExperience }` (API 27), `''` when not filled. The persona's identity is a template, like an NPC card (API 30): set in Persona Management (**NPC Book** button → Identity), copied by a chat's user when the chat starts, changed for that chat on the user card, and pulled in again with the user card's **Sync** when the persona changes. Default: this chat's user's; `scope: 'persona'` (or no chat open): the persona's own. Only `gender` is sent to the LLM (`<identity gender="…"/>` in `<user>`, when filled). |
 | `getChatScene()` / `getPromptScene()` | The open chat's scene `{ instances, active }` as stored now / as the next prompt describes it (read only). |
 | `getSettings()` | NPC Book's settings (read only): `postures`, `states`, `conditions`, `trackOutfits`, `traitKeys`, … |
 | `openSheet(ref, extId, { scope })` | Open an extension's sheet for a character in a popup (`'instance'`, `'template'` or `'persona'`). |
@@ -338,3 +338,6 @@ Mount on `npcbook:ready` (or at once when `window.NPCBook` is there), like every
 | 25 | `util.downloadJson(obj, filename)`: save an object as a JSON file. |
 | 26 | `onTrackerEntry` receives `text: { user, reply }` (the player's last message and the stripped reply text) for extensions that inspect story text alongside tracker entries. |
 | 27 | `ttrpgRules`: the TTRPG Rules drawer is NPC Book's (`mountTemplates`, `rulesSection`, `librariesSection`, `tabSection`). `getPersonaIdentity()`: the persona's gender, sexuality and sexual experience. |
+| 28 | `sceneButtons`: more than one scene-bar icon per extension. |
+| 29 | `util.uploadImage(dataUrl, name, folder)` → `Promise<path>`: keep a picture on the server (under the user's images, in `folder`) and get its path; `util.readFileAsDataUrl(file)`. |
+| 30 | The persona's identity (gender, sexuality, sexual experience) is a template, like an NPC card: set in Persona Management, copied by each chat's user, synced on request from the user card. `getPersonaIdentity()` gives this chat's user's; `getPersonaIdentity({ scope: 'persona' })` the persona's own. |

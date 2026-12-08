@@ -1,16 +1,17 @@
-// Popover editor for the persona's live posture and outfit.
+// Popover editor for this chat's user: live posture and outfit, and its own copy of the persona's identity.
 
 import { getUserAvatar } from '../../../../../../personas.js';
 import { ctx } from '../../core/context.js';
 import { outfitCatalog } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
-import { save, settings } from '../../core/settings.js';
+import { settings } from '../../core/settings.js';
 import { clone, esc, selectOptions } from '../../core/utils.js';
 import { resolveOutfit } from '../../logic/outfit.js';
-import { currentUser, personaData, personaIdentity, personaKey, setUserInScene } from '../../scene/persona.js';
+import { currentUser, pendingPersonaChanges, personaData, personaKey, setUserInScene, userIdentity } from '../../scene/persona.js';
 import { writeCurrentScene } from '../../scene/roster.js';
 import { avatarHtml } from '../avatar.js';
 import { openPersonaCharacter } from '../persona/personaCharacter.js';
+import { identityInputsHtml, readIdentityInputs } from '../persona/identityInputs.js';
 import { closePopovers, placePopover } from '../popover.js';
 import { mountPaperdoll } from '../wardrobe/paperdoll.js';
 import { bindTabs } from '../tabs.js';
@@ -19,6 +20,7 @@ import { draftOf, renderSceneTabs, sceneTabByKey, sceneTabExtensions, sceneTabsH
 import { lockedTraits } from '../../core/lockedTraits.js';
 import { lockedStateHtml } from '../traitInput.js';
 import { updateAutoInjection } from '../../prompt/injection.js';
+import { openPersonaSync, syncGroupLabel } from './templateSync.js';
 
 /** Your extension data as this chat uses it: the chat's copy of each, else the persona's. */
 const userExt = (u) => ({ ...(personaData().ext || {}), ...(u?.ext || {}) });
@@ -35,7 +37,8 @@ export function openUserEditor(anchor) {
     const drafts = {};
     for (const { x } of sceneExt) drafts[x.id] = draftOf(x, u.ext?.[x.id] ?? personaData().ext?.[x.id]);
     const st = sceneTabsHtml(sceneExt);
-    const who = personaIdentity();
+    const who = userIdentity(u);
+    const changes = pendingPersonaChanges(u); // persona fields changed since this chat copied (or last synced) them
     const tabbed = sceneExt.length > 0;
     const pop = $(`<div class="npcb-popover npcb-inst">
         <div class="npcb-inst-head"><div class="npcb-u-ava">${ava}</div><div><b>${esc(c.name1)}</b><br><small class="npcb-dim npcb-u-where"></small></div></div>
@@ -44,18 +47,16 @@ export function openUserEditor(anchor) {
         <div class="menu_button npcb-u-scene" style="width:auto; white-space:nowrap;"></div>
         ${lockedStateHtml(lockedTraits(u, 'user', userExt(u), { forState: true }))}
         <label>Current posture<select class="text_pole npcb-u-posture">${selectOptions(s.postures, u.posture)}</select></label>
-        <div class="npcb-u-identity">
-        <label>Gender <small class="npcb-dim">(sent to the LLM when filled)</small><input class="text_pole npcb-u-gender" value="${esc(who.gender)}" placeholder="e.g. female, male"></label>
-        <label>Sexuality <small class="npcb-dim">(not sent)</small><input class="text_pole npcb-u-sexuality" value="${esc(who.sexuality)}" placeholder="e.g. heterosexual, bisexual, gay, asexual"></label>
-        <label>Sexual experience <small class="npcb-dim">(not sent)</small><input class="text_pole npcb-u-sexexp" value="${esc(who.sexualExperience)}" placeholder="e.g. virgin, experienced"></label>
-        </div>
+        ${identityInputsHtml(who)}
         <div class="npcb-doll-host"></div>
         </div>
         ${st.panes}
         <div class="npcb-row"><div class="menu_button npcb-u-save"><i class="fa-solid fa-check"></i> Save</div>
+        ${changes.length ? `<div class="menu_button npcb-u-sync" title="Your persona changed: ${esc(changes.map(syncGroupLabel).join(', '))}. Click to pick what to copy into this chat."><i class="fa-solid fa-rotate"></i> Sync</div>` : ''}
         ${[...extensions.values()].filter(x => x.personaSheet).map(x => `<div class="menu_button npcb-u-ext" data-ext="${esc(x.id)}"><i class="fa-solid ${esc(x.personaSheet.icon || 'fa-table-list')}"></i> ${esc(x.personaSheet.label || x.id)}</div>`).join('')}</div>
     </div>`);
     pop.on('click', '.npcb-u-ext', (e) => { const id = $(e.currentTarget).data('ext'); closePopovers(); openPersonaCharacter(`ext:${id}`, { scope: 'user' }); });
+    pop.on('click', '.npcb-u-sync', () => { closePopovers(); openPersonaSync(); });
     pop.on('click', e => e.stopPropagation());
     const showWhere = () => {
         const inScene = !u.absent;
@@ -91,13 +92,9 @@ export function openUserEditor(anchor) {
     }
     pop.on('click', '.npcb-u-save', () => {
         const ext = sceneExt.length ? { ...(u.ext || {}), ...clone(drafts) } : u.ext;
-        // gender, sexuality and sexual experience are the persona's (every chat), not this chat's
-        const p = personaData();
-        p.gender = String(pop.find('.npcb-u-gender').val() ?? '').trim();
-        p.sexuality = String(pop.find('.npcb-u-sexuality').val() ?? '').trim();
-        p.sexualExperience = String(pop.find('.npcb-u-sexexp').val() ?? '').trim();
-        save();
-        writeCurrentScene(null, { ...u, posture: String(pop.find('.npcb-u-posture').val() ?? ''), outfit: draft, dressed: true, ...(ext ? { ext } : {}) });
+        // gender, sexuality and sexual experience: this chat's copy (the persona's own are set in Persona Management)
+        const identity = readIdentityInputs(pop);
+        writeCurrentScene(null, { ...u, ...identity, posture: String(pop.find('.npcb-u-posture').val() ?? ''), outfit: draft, dressed: true, ...(ext ? { ext } : {}) });
         updateAutoInjection();
         for (const { x } of sceneExt) sheetSaved(x, 'personaSheet', { id: 'user', scope: 'user', data: drafts[x.id] });
         closePopovers();
