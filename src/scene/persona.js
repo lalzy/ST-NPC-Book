@@ -33,6 +33,14 @@ export function adaptUser(u) {
     }
     return u;
 }
+/**
+ * Who the persona is: gender, sexuality and sexual experience ('' when not filled). The persona's own, the same in
+ * every chat. Only the gender is sent to the LLM; sister extensions read all three (getPersonaIdentity).
+ */
+export function personaIdentity(key = personaKey()) {
+    const p = personaData(key);
+    return { gender: String(p.gender ?? '').trim(), sexuality: String(p.sexuality ?? '').trim(), sexualExperience: String(p.sexualExperience ?? '').trim() };
+}
 export function currentUser() {
     const chat = ctx().chat || [];
     for (let i = chat.length - 1; i >= 0; i--) {

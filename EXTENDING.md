@@ -50,7 +50,7 @@ if (window.NPCBook) register(window.NPCBook);
 else document.addEventListener('npcbook:ready', e => register(e.detail), { once: true });
 ```
 
-Check `api.apiVersion` (currently **14**) if you rely on something newer than the version that introduced it (listed in section 9).
+Check `api.apiVersion` (currently **27**) if you rely on something newer than the version that introduced it (listed in section 9).
 
 ---
 
@@ -196,7 +196,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 
 | Member | Description |
 |---|---|
-| `apiVersion` / `version` | `14`. |
+| `apiVersion` / `version` | `27`. |
 | `registerExtension(def)` / `unregisterExtension(id)` | See section 3. |
 | `getScene()` | `{ roster: [{ id, name, instance }], userName }`: who is in the scene now. |
 | `getRosterAt(messageIndex)` | Who was in the scene at a chat message. |
@@ -204,6 +204,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 | `resolveNpc(ref)` | Id for an id or name (such as an `<npc id="…">` the AI wrote): the chat's instances first, then the library. |
 | `getLibrary()` / `getTemplate(id)` | The NPC Library / one card. |
 | `getUser()` | This chat's user state (`posture`, `outfit`, and `ext` once written), or `null`. |
+| `getPersonaIdentity()` | The persona's `{ gender, sexuality, sexualExperience }` (API 27), `''` when not filled. Set on the user card, the same in every chat. Only `gender` is sent to the LLM (`<identity gender="…"/>` in `<user>`, when filled). |
 | `getChatScene()` / `getPromptScene()` | The open chat's scene `{ instances, active }` as stored now / as the next prompt describes it (read only). |
 | `getSettings()` | NPC Book's settings (read only): `postures`, `states`, `conditions`, `trackOutfits`, `traitKeys`, … |
 | `openSheet(ref, extId, { scope })` | Open an extension's sheet for a character in a popup (`'instance'`, `'template'` or `'persona'`). |
@@ -228,6 +229,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 | `util` | `esc` (HTML), `xa` (XML attribute), `xt` (XML text), `normalize`, `slugify`, `indent`, `clone`, `uniqueId`, `pickEnum`, `cleanId`, `initials`, `parseJson` (lenient JSON, e.g. for LLM answers), `downloadJson(obj, filename)` (save as a JSON file, API 25). |
 | `clothing` | The clothing model: `SLOTS`, `SLOT_LABEL`, `STACKING_SLOTS`, `inferSlots`, `normalizeSlot(s)`, `findItem`, `findItemLoose`, `makeItem`, `wearItem`, `outfitBySlot`, `resolveOutfit`, `applyClothing`, `exposureSummary`. |
 | `ui` | NPC Book's UI pieces, so extensions look the same: `avatarHtml`, `injectStyle`, `bindTabs`, `closePopovers`, `placePopover`, `openCard(id, tab)`, `openInstanceEditor(id, anchor)`, `personaAvatar()`. |
+| `ttrpgRules` | The TTRPG Rules drawer (API 27, see section 6b): `mountTemplates(opts)`, `rulesSection(section)`, `librariesSection(section, reset?)`, `tabSection(view, section)`. |
 
 Objects returned by `getScene`, `getInstance`, `getLibrary` and `getTemplate` are live. Read them freely, but write through `setExtData` (or save yourself) so changes are stored correctly.
 
@@ -281,6 +283,21 @@ api.registerExtension({
 
 ---
 
+## 6b. The TTRPG Rules drawer (API 27)
+
+NPC Book owns the **TTRPG Rules** drawer in Extensions. Game-system extensions (Roll Dice, Character Sheet, Combat Mode, Progression, Travel) put their rules templates, libraries and tabs there through `NPCBook.ttrpgRules`; none of them carries its own copy. The drawer is made the first time an extension adds to it. Each extension keeps its own data: its rules templates store lives in its own settings, and it reads its active rules itself.
+
+| Member | Arguments / return |
+|---|---|
+| `mountTemplates(opts)` | A rules-templates block in the extension's section of the Rules tab. `opts`: `section { id, label, icon, order }`, `prefix` (element id prefix), `title`, `intro` (HTML), `builtIns [{ id, name, rules }]` (read-only, the first is used when nothing else is), `newRules()`, `store()` (the live `{ active, items: { [id]: { name, rules, updatedAt } } }` in the extension's settings), `save()`, `apply(rules, id)` (put them in use; may return a line of text), `validate(rules)` (warning lines), `exportName`, `chatRow { label, get(), set(id) }`, `inherited(rules)` / `inheritedLabel`. Returns `{ refresh(), pane }`. |
+| `rulesSection(section)` | The extension's section of the Rules tab (an element). |
+| `librariesSection(section, reset?)` | The extension's section of the Libraries tab. `reset { label, reset() }` joins **Reset all to default**. |
+| `tabSection(view, section)` | The extension's section of a tab of its own, after Rules and Libraries: `view { id, label, icon }` (made when missing; extensions can share a tab by its id). Travel's Locations tab is one. |
+
+Mount on `npcbook:ready` (or at once when `window.NPCBook` is there), like every other part of the API.
+
+---
+
 ## 7. Compatibility promises
 
 - With no sister extensions registered, NPC Book behaves exactly as it does without this API.
@@ -320,3 +337,4 @@ api.registerExtension({
 | 24 | `playCutscene({ title, prompt, text }) → Promise<string>`: opens a full-screen cutscene overlay narrated by the story LLM (or displaying static `text`) without writing into the chat; queued one at a time. |
 | 25 | `util.downloadJson(obj, filename)`: save an object as a JSON file. |
 | 26 | `onTrackerEntry` receives `text: { user, reply }` (the player's last message and the stripped reply text) for extensions that inspect story text alongside tracker entries. |
+| 27 | `ttrpgRules`: the TTRPG Rules drawer is NPC Book's (`mountTemplates`, `rulesSection`, `librariesSection`, `tabSection`). `getPersonaIdentity()`: the persona's gender, sexuality and sexual experience. |

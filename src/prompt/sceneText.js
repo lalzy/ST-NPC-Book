@@ -12,7 +12,7 @@ import { indent, xa, xt } from '../core/utils.js';
 import { exposureSummary, resolveOutfit } from '../logic/outfit.js';
 import { PROFILE_FIELDS } from '../logic/profile.js';
 import { normalize } from '../logic/text.js';
-import { personaData, personaDescription, promptUser, userInScene } from '../scene/persona.js';
+import { personaData, personaDescription, personaIdentity, promptUser, userInScene } from '../scene/persona.js';
 import { promptRoster, promptScene } from '../scene/roster.js';
 
 function wearingText(outfit) {
@@ -60,6 +60,9 @@ function buildUserBlock() {
     const inner = [];
     const present = !s.trackUser || userInScene(promptUser());
     if (!present) inner.push(`<absent>${xt(c.name1)} is not in this scene. Do not write ${xt(c.name1)} as present: no speech, actions or reactions from them, and the characters can't see or hear them.</absent>`);
+    // the persona's gender, only when filled (its sexuality and sexual experience are never sent)
+    const gender = personaIdentity().gender;
+    if (gender) inner.push(`<identity gender="${xa(gender)}"/>`);
     if (s.personaInUser) { const d = personaDescription().trim(); if (d) inner.push(`<description>${xt(d)}</description>`); }
     if (s.trackUser && present) {
         const u = promptUser();

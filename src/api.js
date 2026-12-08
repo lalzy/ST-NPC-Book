@@ -17,7 +17,7 @@ import { SLOTS, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots } from
 import { cleanId, normalize, pickEnum, slugify, uniqueId } from './logic/text.js';
 import { closestEnum } from './logic/enumMatch.js';
 import { updateAutoInjection } from './prompt/injection.js';
-import { currentUser, personaData, personaKey } from './scene/persona.js';
+import { currentUser, personaData, personaIdentity, personaKey } from './scene/persona.js';
 import { addToScene, currentScene, currentRoster, findInstance, markDead, promptScene, removeFromScene, rosterAtMessage, writeCurrentScene } from './scene/roster.js';
 import { avatarHtml } from './ui/avatar.js';
 import { injectStyle } from './ui/injectStyle.js';
@@ -33,6 +33,7 @@ import { openInstanceExtSheet } from './ui/roster/instanceExtSheet.js';
 import { isEnemy, renderRoster } from './ui/roster/rosterBar.js';
 import { bindTabs } from './ui/tabs.js';
 import { playCutscene } from './ui/cutscene.js';
+import { librariesSection, mountRulesTemplates, rulesSection, tabSection } from './ui/ttrpgRules.js';
 
 /** API version. 6 added: onTrackerEntry, transformEntry, entryKeys, placeholders, transformInstructions, transformScene,
  *  unregisterExtension, getExtData, setExtData, getUser, refreshPrompts. 7 added: outfitCatalog, onInstanceCreate,
@@ -66,8 +67,11 @@ import { playCutscene } from './ui/cutscene.js';
  *  25 added util.downloadJson(obj, filename): save an object as a JSON file (sister extensions' exports).
  *  26 added text on onTrackerEntry (from the tracker): { user, reply }, the player's last message and the reply itself
  *     (its tracker block cut out), for extensions that read the story (Progression's narrative milestones).
+ *  27 added ttrpgRules: the TTRPG Rules drawer (rules templates, libraries, tabs of their own) is NPC Book's; sister
+ *     extensions add to it through mountTemplates, rulesSection, librariesSection and tabSection. Also
+ *     getPersonaIdentity: the persona's gender, sexuality and sexual experience (only the gender goes to the LLM).
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 26;
+export const API_VERSION = 27;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -296,6 +300,8 @@ export function exposePublicApi() {
         resolveNpc: (ref) => (hasChat() ? findInstance(ref)?.id : null) ?? resolveRef(ref, allTemplates()),
         /** This chat's user state (posture, outfit, and `ext` once an extension wrote per-chat user data), or null. */
         getUser: () => (hasChat() ? clone(currentUser()) : null),
+        /** The persona's { gender, sexuality, sexualExperience } ('' when not filled; the same in every chat). */
+        getPersonaIdentity: () => personaIdentity(),
         getExtData,
         setExtData,
         pushExtToTemplate,
@@ -319,6 +325,8 @@ export function exposePublicApi() {
             /** Your persona's avatar URL ('' when none). */
             personaAvatar: () => (personaKey() ? getUserAvatar(personaKey()) : ''),
         },
+        /** The TTRPG Rules drawer in Extensions: each extension's rules templates, libraries and tabs of its own. */
+        ttrpgRules: { mountTemplates: mountRulesTemplates, rulesSection, librariesSection, tabSection },
     };
     document.dispatchEvent(new CustomEvent('npcbook:ready', { detail: window.NPCBook }));
 }
