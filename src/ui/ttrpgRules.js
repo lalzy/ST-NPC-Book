@@ -53,7 +53,7 @@ function rulesPanel() {
     host.insertAdjacentHTML('beforeend', `
       <div id="${PANEL_ID}" class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header">
-          <b><i class="fa-solid fa-scroll"></i> TTRPG Rules</b>
+          <b><i class="fa-solid fa-users-viewfinder"></i> TTRPG Rules</b>
           <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">

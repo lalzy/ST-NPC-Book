@@ -11,7 +11,7 @@ import { traitsOf } from './core/lockedTraits.js';
 import { clone, esc, indent, initials, xa, xt, downloadJson } from './core/utils.js';
 import { cloneScene, templateFingerprints } from './logic/instances.js';
 import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseLenientJson } from './logic/json.js';
-import { resolveRef } from './logic/matching.js';
+import { resolveRef, nameSimilarity } from './logic/matching.js';
 import { applyClothing, exposureSummary, findItem, findItemLoose, makeItem, outfitBySlot, resolveOutfit, wearItem } from './logic/outfit.js';
 import { SLOTS, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots } from './logic/slots.js';
 import { cleanId, normalize, pickEnum, slugify, uniqueId } from './logic/text.js';
@@ -77,8 +77,10 @@ import { librariesSection, mountRulesTemplates, rulesSection, tabSection } from 
  *  30 the persona's identity is a template, like an NPC card: set in Persona Management, copied by each chat's user
  *     (set on the user card), synced on request. getPersonaIdentity() gives this chat's user's, getPersonaIdentity({ scope:
  *     'persona' }) the persona's own.
+ *  31 added util.nameSimilarity(a, b) -> 0..1: the name matching NPC Book uses for the LLM's characters, for sister
+ *     extensions that match what the LLM wrote against their own libraries (Shops & Quests: a quest).
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 30;
+export const API_VERSION = 31;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -328,7 +330,7 @@ export function exposePublicApi() {
         openSheet,
         openPersonaCharacter,
         saveSettings: save,
-        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson, uploadImage, readFileAsDataUrl },
+        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson, uploadImage, readFileAsDataUrl, nameSimilarity },
         /** Clothing model shared by the paperdoll, the tracker and sister extensions (items: {id, name, slots, condition?, note?}). */
         clothing: { SLOTS, SLOT_LABEL, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots, findItem, findItemLoose, makeItem, wearItem, outfitBySlot, resolveOutfit, applyClothing, exposureSummary },
         /** NPC Book's UI building blocks, so sister extensions look the same without copying them. */

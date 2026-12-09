@@ -341,3 +341,4 @@ Mount on `npcbook:ready` (or at once when `window.NPCBook` is there), like every
 | 28 | `sceneButtons`: more than one scene-bar icon per extension. |
 | 29 | `util.uploadImage(dataUrl, name, folder)` → `Promise<path>`: keep a picture on the server (under the user's images, in `folder`) and get its path; `util.readFileAsDataUrl(file)`. |
 | 30 | The persona's identity (gender, sexuality, sexual experience) is a template, like an NPC card: set in Persona Management, copied by each chat's user, synced on request from the user card. `getPersonaIdentity()` gives this chat's user's; `getPersonaIdentity({ scope: 'persona' })` the persona's own. |
+| 31 | `util.nameSimilarity(a, b)` → 0..1: how alike two names are (spelling variants, partial names, word order), the matching NPC Book uses for the LLM's characters. Sister extensions use it to match what the LLM wrote against their own libraries. |

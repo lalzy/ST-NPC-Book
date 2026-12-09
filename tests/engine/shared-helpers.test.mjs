@@ -27,3 +27,11 @@ test('imageUploadBody: a data URL as SillyTavern\'s image upload takes it, in th
     assert.equal(imageUploadBody('data:image/png;base64,QQ==', 'x').ch_name, 'npc-book');
     assert.throws(() => imageUploadBody('https://x/y.png', 'x'));
 });
+
+test('util.nameSimilarity (API 31): the name matching sister extensions share', async () => {
+    const { nameSimilarity } = await import('../../src/logic/matching.js');
+    assert.equal(nameSimilarity('The Amazing Hydra', 'the amazing hydra'), 1);
+    assert.ok(nameSimilarity('Hydra Hunt', 'The Hydra Hunt') >= 0.7);
+    assert.ok(nameSimilarity('Goblin Trouble', 'Wolves at the Door') < 0.5);
+    assert.equal(nameSimilarity('', 'x'), 0);
+});
