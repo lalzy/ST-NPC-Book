@@ -34,7 +34,6 @@ import { isEnemy, renderRoster } from './ui/roster/rosterBar.js';
 import { bindTabs } from './ui/tabs.js';
 import { playCutscene } from './ui/cutscene.js';
 import { readFileAsDataUrl, uploadImage } from './images/imageTools.js';
-import { librariesSection, mountRulesTemplates, rulesSection, tabSection, activeTemplateId, listTemplates, nameOfTemplate } from './ui/ttrpgRules.js';
 
 /** API version. 6 added: onTrackerEntry, transformEntry, entryKeys, placeholders, transformInstructions, transformScene,
  *  unregisterExtension, getExtData, setExtData, getUser, refreshPrompts. 7 added: outfitCatalog, onInstanceCreate,
@@ -83,8 +82,10 @@ import { librariesSection, mountRulesTemplates, rulesSection, tabSection, active
  *     Rules drawer, per chat (with no chat open: the default for new chats). ttrpgRules.activeTemplateId(),
  *     listTemplates(), templateName(id) and the npcbook:ttrpg-template event; mountTemplates shows an extension's
  *     rules for the template in use (no template picker of its own).
+ *  33 removed ttrpgRules (API 27, 32): the TTRPG Rules drawer and the TTRPG templates moved to NPC Book - TTRPG, which
+ *     owns the RPG rules now.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 32;
+export const API_VERSION = 33;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -343,8 +344,6 @@ export function exposePublicApi() {
             /** Your persona's avatar URL ('' when none). */
             personaAvatar: () => (personaKey() ? getUserAvatar(personaKey()) : ''),
         },
-        /** The TTRPG Rules drawer in Extensions: the template in use (every extension follows it), each extension's rules for it, libraries and tabs of its own. */
-        ttrpgRules: { mountTemplates: mountRulesTemplates, rulesSection, librariesSection, tabSection, activeTemplateId, listTemplates, templateName: nameOfTemplate },
     };
     document.dispatchEvent(new CustomEvent('npcbook:ready', { detail: window.NPCBook }));
 }
