@@ -34,7 +34,7 @@ import { isEnemy, renderRoster } from './ui/roster/rosterBar.js';
 import { bindTabs } from './ui/tabs.js';
 import { playCutscene } from './ui/cutscene.js';
 import { readFileAsDataUrl, uploadImage } from './images/imageTools.js';
-import { librariesSection, mountRulesTemplates, rulesSection, tabSection } from './ui/ttrpgRules.js';
+import { librariesSection, mountRulesTemplates, rulesSection, tabSection, activeTemplateId, listTemplates, nameOfTemplate } from './ui/ttrpgRules.js';
 
 /** API version. 6 added: onTrackerEntry, transformEntry, entryKeys, placeholders, transformInstructions, transformScene,
  *  unregisterExtension, getExtData, setExtData, getUser, refreshPrompts. 7 added: outfitCatalog, onInstanceCreate,
@@ -79,8 +79,12 @@ import { librariesSection, mountRulesTemplates, rulesSection, tabSection } from 
  *     'persona' }) the persona's own.
  *  31 added util.nameSimilarity(a, b) -> 0..1: the name matching NPC Book uses for the LLM's characters, for sister
  *     extensions that match what the LLM wrote against their own libraries (Shops & Quests: a quest).
+ *  32 TTRPG templates are NPC Book's: one template (ruleset) for every TTRPG extension, picked at the top of the TTRPG
+ *     Rules drawer, per chat (with no chat open: the default for new chats). ttrpgRules.activeTemplateId(),
+ *     listTemplates(), templateName(id) and the npcbook:ttrpg-template event; mountTemplates shows an extension's
+ *     rules for the template in use (no template picker of its own).
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 31;
+export const API_VERSION = 32;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -339,8 +343,8 @@ export function exposePublicApi() {
             /** Your persona's avatar URL ('' when none). */
             personaAvatar: () => (personaKey() ? getUserAvatar(personaKey()) : ''),
         },
-        /** The TTRPG Rules drawer in Extensions: each extension's rules templates, libraries and tabs of its own. */
-        ttrpgRules: { mountTemplates: mountRulesTemplates, rulesSection, librariesSection, tabSection },
+        /** The TTRPG Rules drawer in Extensions: the template in use (every extension follows it), each extension's rules for it, libraries and tabs of its own. */
+        ttrpgRules: { mountTemplates: mountRulesTemplates, rulesSection, librariesSection, tabSection, activeTemplateId, listTemplates, templateName: nameOfTemplate },
     };
     document.dispatchEvent(new CustomEvent('npcbook:ready', { detail: window.NPCBook }));
 }

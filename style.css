@@ -276,8 +276,6 @@ body > .npcb-popover.npcb-menu { position: fixed !important; z-index: 10050 !imp
 .rtpl-status{opacity:.75;font-size:.9em}
 .rtpl-status.dirty{opacity:1;color:#e8b83a}
 .rtpl-intro{opacity:.85}
-.rtpl-chat{display:flex;flex-direction:column;gap:2px}
-.rtpl-chat select{margin:0}
 .rtpl-pick{display:flex;gap:6px;align-items:center}
 .rtpl-pick select{flex:1 1 auto;min-width:0;margin:0}
 .rtpl-icons{display:flex;gap:4px;flex:none}
@@ -315,3 +313,5 @@ body > .npcb-popover.npcb-menu { position: fixed !important; z-index: 10050 !imp
 #ttrpg_rules .rtpl-pane>hr{width:100%}
 #ttrpg_rules .rtpl-libbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
 #ttrpg_rules .rtpl-libbar .menu_button{margin:0}
+#ttrpg_rules .rtpl-bar{padding:6px 8px;border:1px solid var(--SmartThemeBorderColor,#555);border-radius:6px}
+.rtpl-pick label{flex:none}

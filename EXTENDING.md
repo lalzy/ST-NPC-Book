@@ -229,7 +229,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 | `util` | `esc` (HTML), `xa` (XML attribute), `xt` (XML text), `normalize`, `slugify`, `indent`, `clone`, `uniqueId`, `pickEnum`, `cleanId`, `initials`, `parseJson` (lenient JSON, e.g. for LLM answers), `downloadJson(obj, filename)` (save as a JSON file, API 25). |
 | `clothing` | The clothing model: `SLOTS`, `SLOT_LABEL`, `STACKING_SLOTS`, `inferSlots`, `normalizeSlot(s)`, `findItem`, `findItemLoose`, `makeItem`, `wearItem`, `outfitBySlot`, `resolveOutfit`, `applyClothing`, `exposureSummary`. |
 | `ui` | NPC Book's UI pieces, so extensions look the same: `avatarHtml`, `injectStyle`, `bindTabs`, `closePopovers`, `placePopover`, `openCard(id, tab)`, `openInstanceEditor(id, anchor)`, `personaAvatar()`. |
-| `ttrpgRules` | The TTRPG Rules drawer (API 27, see section 6b): `mountTemplates(opts)`, `rulesSection(section)`, `librariesSection(section, reset?)`, `tabSection(view, section)`. |
+| `ttrpgRules` | The TTRPG Rules drawer (API 27, see section 6b): `activeTemplateId()`, `listTemplates()`, `templateName(id)`, `mountTemplates(opts)`, `rulesSection(section)`, `librariesSection(section, reset?)`, `tabSection(view, section)`. |
 
 Objects returned by `getScene`, `getInstance`, `getLibrary` and `getTemplate` are live. Read them freely, but write through `setExtData` (or save yourself) so changes are stored correctly.
 
@@ -283,16 +283,25 @@ api.registerExtension({
 
 ---
 
-## 6b. The TTRPG Rules drawer (API 27)
+## 6b. The TTRPG Rules drawer (API 27, templates API 32)
 
-NPC Book owns the **TTRPG Rules** drawer in Extensions. Game-system extensions (Roll Dice, Character Sheet, Combat Mode, Progression, Travel) put their rules templates, libraries and tabs there through `NPCBook.ttrpgRules`; none of them carries its own copy. The drawer is made the first time an extension adds to it. Each extension keeps its own data: its rules templates store lives in its own settings, and it reads its active rules itself.
+NPC Book owns the **TTRPG Rules** drawer in Extensions. Game-system extensions (Roll Dice, Character Sheet, Combat Mode, Progression, Travel) put their rules, libraries and tabs there through `NPCBook.ttrpgRules`; none of them carries its own copy. The drawer is made the first time an extension adds to it.
+
+**Templates are NPC Book's.** A template is a ruleset every TTRPG extension follows at once. NPC Book keeps the list (ids and names), the default for new chats and each chat's choice; the bar at the top of the drawer picks it (**Template in this chat**, or with no chat open **Template for new chats**), makes a new one (**+**, empty in every extension), copies one (every extension's rules) and renames or deletes it. **Core rules** (`builtin:core`) is built in and read-only: each extension's Core is its first built-in. A chat that never picked one starts with the default for new chats.
+
+**Rules are each extension's.** It keeps its rules for every template in its own settings, `{ items: { [template id]: { rules, updatedAt } } }`; a template it has none for is empty (`{}`). Its libraries are its own too, by template id.
 
 | Member | Arguments / return |
 |---|---|
-| `mountTemplates(opts)` | A rules-templates block in the extension's section of the Rules tab. `opts`: `section { id, label, icon, order }`, `prefix` (element id prefix), `title`, `intro` (HTML), `builtIns [{ id, name, rules }]` (read-only, the first is used when nothing else is), `newRules()`, `store()` (the live `{ active, items: { [id]: { name, rules, updatedAt } } }` in the extension's settings), `save()`, `apply(rules, id)` (put them in use; may return a line of text), `validate(rules)` (warning lines), `exportName`, `chatRow { label, get(), set(id) }`, `inherited(rules)` / `inheritedLabel`. Returns `{ refresh(), pane }`. |
+| `activeTemplateId()` | The id of the template in use: this chat's, else the default for new chats. |
+| `listTemplates()` | `[{ id, name, builtIn }]`, Core first. |
+| `templateName(id)` | A template's name (`''` when there is none). |
+| `mountTemplates(opts)` | The extension's rules block in its section of the Rules tab: its rules for the template in use, as JSON (Core read-only; any other: edit and Save). `opts`: `section { id, label, icon, order }`, `prefix` (element id prefix), `title`, `intro` (HTML), `builtIns [{ id, name, rules }]` (the first is its Core; each is a preset **Start from** puts in the box), `store()` (the live `{ items }` above), `save()`, `apply(rules, id)` (put them in use: called at once, whenever the template in use changes and when its rules are saved; may return a line of text), `validate(rules)` (warning lines), `exportName`, `inherited(rules)` / `inheritedLabel`, `onCopy(fromId, toId)` (a template was copied, its rules already: copy the rest, such as libraries), `onDelete(id)` (a template was deleted, its rules already: drop the rest). Returns `{ refresh(), pane }`. |
 | `rulesSection(section)` | The extension's section of the Rules tab (an element). |
 | `librariesSection(section, reset?)` | The extension's section of the Libraries tab. `reset { label, reset() }` joins **Reset all to default**. |
 | `tabSection(view, section)` | The extension's section of a tab of its own, after Rules and Libraries: `view { id, label, icon }` (made when missing; extensions can share a tab by its id). Travel's Locations tab is one. |
+
+The event `npcbook:ttrpg-template` (on `document`, `detail { id, name }`) fires whenever the template in use changes: picked, made, copied, renamed, deleted, or another chat opened.
 
 Mount on `npcbook:ready` (or at once when `window.NPCBook` is there), like every other part of the API.
 
@@ -342,3 +351,4 @@ Mount on `npcbook:ready` (or at once when `window.NPCBook` is there), like every
 | 29 | `util.uploadImage(dataUrl, name, folder)` → `Promise<path>`: keep a picture on the server (under the user's images, in `folder`) and get its path; `util.readFileAsDataUrl(file)`. |
 | 30 | The persona's identity (gender, sexuality, sexual experience) is a template, like an NPC card: set in Persona Management, copied by each chat's user, synced on request from the user card. `getPersonaIdentity()` gives this chat's user's; `getPersonaIdentity({ scope: 'persona' })` the persona's own. |
 | 31 | `util.nameSimilarity(a, b)` → 0..1: how alike two names are (spelling variants, partial names, word order), the matching NPC Book uses for the LLM's characters. Sister extensions use it to match what the LLM wrote against their own libraries. |
+| 32 | TTRPG templates are NPC Book's: one template for every TTRPG extension, picked at the top of the TTRPG Rules drawer per chat (no chat open: the default for new chats). `ttrpgRules.activeTemplateId()`, `listTemplates()`, `templateName(id)`, the `npcbook:ttrpg-template` event; `mountTemplates` shows the extension's rules for the template in use (no picker of its own; `onCopy`, `onDelete`). |

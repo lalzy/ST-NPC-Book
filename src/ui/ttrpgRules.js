@@ -1,35 +1,28 @@
 // TTRPG Rules: the "TTRPG Rules" drawer in Extensions, owned by NPC Book and offered to sister extensions through
 // window.NPCBook.ttrpgRules (API 27). Sister extensions never carry a copy of it: they add their parts through the API.
 //
-// The drawer is a settings panel of its own (not inside any extension's drawer) with tabs: Rules (each extension's
-// rules templates, a collapsible section each), Libraries (each extension's libraries, with Reset all to default) and
-// any tab an extension adds with tabSection (such as Travel's Locations). The rules and libraries stay each
-// extension's own: the drawer only hosts them.
+// The drawer is a settings panel of its own (not inside any extension's drawer). At its top, the template bar: which
+// TTRPG template (ruleset) is in use, for every extension at once (API 32): this chat's, or with no chat open the
+// default for new chats; + makes a new template (empty in every extension), Copy one with every extension's rules of
+// the template in use, Rename and Delete (not for Core, built in and read-only). The registry is NPC Book's
+// (logic/ttrpgTemplates.js). Then tabs: Rules (each extension's rules for the template in use, a collapsible section
+// each), Libraries (each extension's libraries, with Reset all to default) and any tab an extension adds with
+// tabSection (such as Travel's Locations). The rules and libraries stay each extension's own: the drawer only hosts
+// them.
 //
-// A rules-templates block (mountTemplates) works the same everywhere:
-//   - The dropdown is the active rules. Picking a template puts it in use. Built-in templates are read-only.
-//   - The box shows the picked template's rules. Save (bottom right) writes them back into that template.
-//   - Names are never read from the JSON. New, Duplicate and Rename ask for the name inline.
-//   - Import makes a new template from a .json file; Export downloads the box's template.
-// It edits the extension's own store, { active: id, items: { [id]: { name, rules, updatedAt } } }, which the extension
-// keeps in its settings and reads itself. Built-in templates come from the extension's code and are never stored.
+// An extension's rules block (mountTemplates) shows its rules for the template in use, as JSON: Core's read-only
+// (its built-in), any other's editable: Save writes them back into that template, in the extension's own store,
+// { items: { [template id]: { rules, updatedAt } } }, which it keeps in its settings. A template it has no rules for
+// is empty ({}). Its other built-ins are presets: "Start from" puts one in the box. Import puts a .json file in the
+// box; Export downloads the box.
+import { ctx, hasChat, meta } from '../core/context.js';
+import { settings, save } from '../core/settings.js';
+import { CORE_TEMPLATE, emptyRegistry, fixRegistry, templateList, templateName, activeId, nameError, addTemplate, renameTemplate, removeTemplate, slugId } from '../logic/ttrpgTemplates.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const copy = (o) => JSON.parse(JSON.stringify(o ?? {}));
 const pretty = (o) => JSON.stringify(o ?? {}, null, 2);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-
-/** An id made from a name: "Fantasy World" → "fantasy-world". */
-const slugId = (name) => String(name ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'template';
-
-/** An id for `name` that `taken(id)` says is free. */
-function uniqueId(name, taken) {
-    const base = slugId(name);
-    let id = base;
-    for (let n = 2; taken(id); n++) id = `${base}-${n}`;
-    return id;
-}
 
 const btn = (act, icon, label, { title = '', cls = '', off = false, iconOnly = false } = {}) =>
     `<div class="menu_button${cls ? ` ${cls}` : ''}${off ? ' rtpl-off' : ''}" data-rt="${act}" role="button" tabindex="0" title="${esc(title || label)}" aria-label="${esc(label)}"><i class="fa-solid ${icon}"></i>${iconOnly ? '' : ` ${esc(label)}`}</div>`;
@@ -57,11 +50,12 @@ function rulesPanel() {
           <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
-          <small>The rules and libraries of every loaded TTRPG extension. Each extension keeps its own rules templates (and each template its own libraries); the rest of its settings stay in its own drawer.</small>
+          <small>The rules and libraries of every loaded TTRPG extension, for the template in use. Every extension follows the template picked here; each keeps its own rules (and libraries) for every template; the rest of its settings stay in its own drawer.</small>
+          <div class="rtpl rtpl-bar"></div>
           <div class="rtpl-tabs" role="tablist">${VIEWS.map((v, n) => `<div class="menu_button rtpl-tab${n ? '' : ' active'}" role="tab" data-view="${v.id}"><i class="fa-solid ${v.icon}"></i> ${v.label}</div>`).join('')}</div>
           ${VIEWS.map((v, n) => `<div class="rtpl-view${n ? '' : ' active'}" data-view="${v.id}">${v.id === 'libraries' ? `
-            <div class="rtpl-libbar"><small>Every library of every extension, for the rules templates in use.</small>
-              <div class="menu_button rtpl-resetall" role="button" tabindex="0" title="Put every library back to its rules template's defaults"><i class="fa-solid fa-rotate-left"></i> Reset all to default</div></div>
+            <div class="rtpl-libbar"><small>Every library of every extension, for the template in use.</small>
+              <div class="menu_button rtpl-resetall" role="button" tabindex="0" title="Put every library back to the template's defaults"><i class="fa-solid fa-rotate-left"></i> Reset all to default</div></div>
             <div class="rtpl-libnone"><small>No extension has libraries.</small></div>` : ''}<div class="rtpl-secs"></div></div>`).join('')}
         </div>
       </div>`);
@@ -74,6 +68,9 @@ function rulesPanel() {
         }
         if (e.target.closest('.rtpl-resetall')) resetAllLibraries();
     });
+    bindBar(panel.querySelector('.rtpl-bar'));
+    const c = ctx();
+    c.eventSource?.on?.(c.event_types?.CHAT_CHANGED, onChatChanged);
     return panel;
 }
 
@@ -144,46 +141,194 @@ async function resetAllLibraries() {
     if (done.length) globalThis.toastr?.success?.(`Reset to default: ${done.join(', ')}.`, 'TTRPG Rules');
 }
 
+
+// ── the template in use: NPC Book's registry, this chat's choice, and the extensions that follow it ──
+
+/** NPC Book's template registry (logic/ttrpgTemplates.js), in its settings. */
+function registry() {
+    const s = settings();
+    if (!isObj(s.ttrpgTemplates)) s.ttrpgTemplates = emptyRegistry();
+    return fixRegistry(s.ttrpgTemplates);
+}
+
+/** The open chat's choice (null: no chat, or none). */
+const chatChoice = () => (hasChat() ? (meta()?.ttrpgTemplate ?? null) : null);
+
+/** The id of the template in use: this chat's, else the default for new chats. */
+export const activeTemplateId = () => activeId(registry(), chatChoice());
+
+/** Every template: [{ id, name, builtIn }], Core first. */
+export const listTemplates = () => templateList(registry());
+
+/** The name of template id ('' when there is none). */
+export const nameOfTemplate = (id) => templateName(registry(), id);
+
+/** The rules blocks the extensions mounted (mountTemplates): each follows the template in use. */
+const blocks = [];
+
+/** The template in use changed (picked, made, deleted, another chat): every block puts it in use, and the page hears it. */
+function announce() {
+    const id = activeTemplateId();
+    for (const b of blocks) b.follow(id);
+    renderBar();
+    document.dispatchEvent(new CustomEvent('npcbook:ttrpg-template', { detail: { id, name: nameOfTemplate(id) } }));
+}
+
+/** Use template id: in the open chat, or with none the default for new chats. */
+function useTemplate(id) {
+    if (hasChat()) {
+        meta().ttrpgTemplate = id;
+        ctx().saveMetadataDebounced?.();
+    } else {
+        registry().default = id;
+        save();
+    }
+    announce();
+}
+
+/** Another chat opened: a chat that never picked one starts with the default for new chats; every block follows it. */
+function onChatChanged() {
+    if (hasChat() && !meta()?.ttrpgTemplate) {
+        meta().ttrpgTemplate = activeId(registry(), null);
+        ctx().saveMetadataDebounced?.();
+    }
+    announce();
+}
+
+let barMode = ''; // '' | 'new' | 'copy' | 'ren' | 'del'
+let barMsg = null;
+
+/** The template bar: Template in this chat (for new chats with no chat open) [list] + Copy Rename Delete. */
+function renderBar() {
+    const bar = document.querySelector(`#${PANEL_ID} .rtpl-bar`);
+    if (!bar) return;
+    const id = activeTemplateId();
+    const list = listTemplates();
+    const cur = list.find(t => t.id === id);
+    const naming = barMode === 'new' || barMode === 'copy' || barMode === 'ren';
+    bar.innerHTML = `
+      <label class="rtpl-barlabel" for="rtpl_tpl_sel"><b>${hasChat() ? 'Template in this chat' : 'Template for new chats'}</b></label>
+      <div class="rtpl-pick">
+        <select id="rtpl_tpl_sel" class="text_pole" aria-label="TTRPG template">${list.map(t => `<option value="${esc(t.id)}"${t.id === id ? ' selected' : ''}>${esc(t.name)}${t.builtIn ? ' (built-in)' : ''}</option>`).join('')}</select>
+        <div class="rtpl-icons">
+          ${btn('tnew', 'fa-plus', 'New', { title: 'New template: empty in every extension', iconOnly: true })}
+          ${btn('tcopy', 'fa-clone', 'Copy', { title: 'Copy this template: every extension\'s rules', iconOnly: true })}
+          ${btn('tren', 'fa-pen', 'Rename', { title: cur.builtIn ? 'Core is built in: it can\'t be renamed' : 'Rename this template', iconOnly: true, off: cur.builtIn })}
+          ${btn('tdel', 'fa-trash-can', 'Delete', { title: cur.builtIn ? 'Core is built in: it can\'t be deleted' : 'Delete this template', iconOnly: true, off: cur.builtIn })}
+        </div>
+      </div>
+      ${naming ? `<div class="rtpl-inline"><input id="rtpl_tpl_name" class="text_pole" value="${esc(barMode === 'ren' ? cur.name : barMode === 'copy' ? `${cur.name} (copy)` : '')}" placeholder="Name, e.g. GURPS" aria-label="Template name">
+        ${btn('tok', barMode === 'ren' ? 'fa-check' : 'fa-plus', barMode === 'ren' ? 'Rename' : 'Create', { cls: 'rtpl-pri' })}${btn('tcancel', 'fa-xmark', 'Cancel')}</div>` : ''}
+      ${barMode === 'del' ? `<div class="rtpl-note danger"><span>Delete "${esc(cur.name)}" and every extension's rules for it? This can't be undone.</span><span>${btn('tcancel', 'fa-xmark', 'Keep')}${btn('tdelok', 'fa-trash-can', 'Delete', { cls: 'rtpl-pri' })}</span></div>` : ''}
+      ${barMsg ? `<div class="rtpl-msgs"><div class="${barMsg.kind}">${esc(barMsg.t)}</div></div>` : ''}`;
+    if (naming) { const n = bar.querySelector('#rtpl_tpl_name'); n.focus(); n.select(); }
+}
+
+/** Make, copy or rename from the name typed in the bar. */
+function confirmBarName() {
+    const reg = registry();
+    const name = String(document.querySelector('#rtpl_tpl_name')?.value || '').trim();
+    const from = activeTemplateId();
+    const err = nameError(reg, name, barMode === 'ren' ? from : '');
+    if (err) { barMsg = { kind: 'err', t: err }; renderBar(); return; }
+    const mode = barMode;
+    barMode = '';
+    if (mode === 'ren') {
+        renameTemplate(reg, from, name);
+        save();
+        barMsg = { kind: 'ok', t: `Renamed to "${name}".` };
+        announce();
+        return;
+    }
+    const id = addTemplate(reg, name);
+    save();
+    if (mode === 'copy') for (const b of blocks) b.copy(from, id);
+    barMsg = { kind: 'ok', t: mode === 'copy' ? `Copied to "${name}": every extension's rules. It is in use now.` : `Made "${name}": empty in every extension until you give it rules. It is in use now.` };
+    useTemplate(id);
+}
+
+function barAct(a) {
+    barMsg = null;
+    const id = activeTemplateId();
+    const builtIn = id === CORE_TEMPLATE.id;
+    if (a === 'tnew') barMode = 'new';
+    else if (a === 'tcopy') barMode = 'copy';
+    else if (a === 'tren' && !builtIn) barMode = 'ren';
+    else if (a === 'tdel' && !builtIn) barMode = 'del';
+    else if (a === 'tcancel') barMode = '';
+    else if (a === 'tok') { confirmBarName(); return; }
+    else if (a === 'tdelok' && !builtIn) {
+        const name = nameOfTemplate(id);
+        removeTemplate(registry(), id);
+        save();
+        for (const b of blocks) b.remove(id);
+        if (hasChat()) { meta().ttrpgTemplate = activeId(registry(), null); ctx().saveMetadataDebounced?.(); }
+        barMode = '';
+        barMsg = { kind: 'ok', t: `Deleted "${name}". Now using "${nameOfTemplate(activeTemplateId())}".` };
+        announce();
+        return;
+    }
+    renderBar();
+}
+
+function bindBar(bar) {
+    bar.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-rt]');
+        if (b && !b.classList.contains('rtpl-off')) barAct(b.dataset.rt);
+    });
+    bar.addEventListener('keydown', (e) => {
+        const b = e.target.closest?.('[data-rt]');
+        if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!b.classList.contains('rtpl-off')) barAct(b.dataset.rt); return; }
+        if (e.target.id === 'rtpl_tpl_name') {
+            if (e.key === 'Enter') { e.preventDefault(); confirmBarName(); }
+            if (e.key === 'Escape') { e.preventDefault(); barAct('tcancel'); }
+        }
+    });
+    bar.addEventListener('change', (e) => {
+        if (e.target.id !== 'rtpl_tpl_sel') return;
+        barMode = '';
+        barMsg = null;
+        useTemplate(e.target.value);
+    });
+    renderBar();
+}
+
 /**
- * Mount the block in the extension's section of the TTRPG Rules drawer's Rules tab. Options:
+ * Mount the extension's rules block in its section of the TTRPG Rules drawer's Rules tab: its rules for the template in
+ * use. Options:
  *   section     { id, label, icon, order } the extension's section of the Rules tab (see rulesSection)
  *   prefix      element id prefix, e.g. 'gc'
- *   title       heading (default 'Rules templates')
+ *   title       heading (default 'Rules')
  *   intro       optional HTML from the extension's own code, shown under the heading
- *   builtIns    [{ id, name, rules }] read-only templates; the first is used when nothing else is active
- *   newRules()  rules a new template starts with (default: the first built-in's)
- *   store()     the live { active, items } object in the extension's settings
+ *   builtIns    [{ id, name, rules }] read-only rules from the extension's code: the first is its Core rules (the Core
+ *               template's), every one is a preset "Start from" puts in the box
+ *   store()     the live { items: { [template id]: { rules, updatedAt } } } in the extension's settings
  *   save()      persist the settings
- *   apply(rules, id)  make these rules the ones in use; may return a line of text to show
+ *   apply(rules, id)  make these rules (of template id) the ones in use; called at once, and whenever the template in
+ *               use changes or its rules are saved; may return a line of text to show
  *   validate(rules)   problems as text lines (shown as warnings; saving still works)
  *   exportName  file name start for Export (default 'rules')
- *   chatRow     optional { label, get(): id|'', set(id) } for a per-chat choice
- * Returns { refresh(), pane }: refresh redraws after something outside changed (e.g. another chat opened); pane is
- * the extension's section of the Rules tab, for what belongs next to its rules (its libraries go in librariesSection).
+ *   inherited(rules) / inheritedLabel  optional: the rules as they are used, missing keys filled in (read-only view)
+ *   onCopy(fromId, toId)  optional: a template was copied (the rules are copied already): copy what else is the
+ *               extension's for it (its libraries)
+ *   onDelete(id)  optional: a template was deleted (its rules are gone already): drop what else is the extension's for it
+ * Returns { refresh(), pane }: refresh redraws; pane is the extension's section of the Rules tab, for what belongs next
+ * to its rules (its libraries go in librariesSection).
  */
 export function mountRulesTemplates(opts) {
     const pane = rulesSection(opts.section);
-    const o = { title: 'Rules templates', intro: '', validate: () => [], exportName: 'rules', ...opts };
-    if (!o.newRules) o.newRules = () => copy(o.builtIns[0]?.rules);
+    const o = { title: 'Rules', intro: '', validate: () => [], exportName: 'rules', ...opts };
     const p = o.prefix;
     const st = () => o.store();
-    const builtIn = (id) => o.builtIns.find(b => b.id === id);
-    const exists = (id) => !!builtIn(id) || isObj(st().items[id]);
-    const activeId = () => (exists(st().active) ? st().active : o.builtIns[0].id);
-    const tplOf = (id) => {
-        const b = builtIn(id);
-        if (b) return { id, name: b.name, rules: b.rules, builtIn: true };
-        const t = st().items[id];
-        return { id, name: String(t.name || id), rules: isObj(t.rules) ? t.rules : {}, builtIn: false };
+    const items = () => { const s = st(); if (!isObj(s.items)) s.items = {}; return s.items; };
+    /** The extension's rules of template id: Core's built-in, else its own for the template, else none. */
+    const rulesOf = (id) => (id === CORE_TEMPLATE.id ? o.builtIns[0].rules : (isObj(items()[id]?.rules) ? items()[id].rules : {}));
+    const cur = () => {
+        const id = activeTemplateId();
+        return { id, name: nameOfTemplate(id), rules: rulesOf(id), builtIn: id === CORE_TEMPLATE.id };
     };
-    const cur = () => tplOf(activeId());
-    const mine = () => Object.entries(st().items).filter(([id, t]) => isObj(t) && !builtIn(id))
-        .map(([id]) => tplOf(id)).sort((a, b) => a.name.localeCompare(b.name));
-    const nameTaken = (name, except) => [...mine(), ...o.builtIns].some(t => t.id !== except && t.name.toLowerCase() === name.toLowerCase());
 
     let edit = null; // text in the box when it differs from the template ('null' = untouched)
-    let mode = '';   // '' | 'new' | 'dup' | 'ren' | 'del' | 'switch'
-    let pending = '';
     let msgs = [];
 
     const text = () => edit ?? pretty(cur().rules);
@@ -195,11 +340,8 @@ export function mountRulesTemplates(opts) {
         } catch (e) { return { err: `Not valid JSON: ${e.message}` }; }
     };
     const say = (kind, t) => { msgs = [{ kind, t }]; };
-    const activate = (id) => {
-        st().active = id;
-        edit = null;
-        o.save();
-        const extra = o.apply(copy(tplOf(id).rules), id);
+    const applyRules = (id) => {
+        const extra = o.apply(copy(rulesOf(id)), id);
         return extra ? ` ${extra}` : '';
     };
 
@@ -209,54 +351,23 @@ export function mountRulesTemplates(opts) {
     pane.appendChild(root);
     const $ = (id) => root.querySelector(`#${p}_rt_${id}`);
 
-    function inlineHtml() {
-        const t = cur();
-        if (mode === 'new' || mode === 'dup' || mode === 'ren') {
-            const val = mode === 'ren' ? t.name : mode === 'dup' ? `${t.name} (copy)` : '';
-            const ok = mode === 'ren' ? 'Rename' : 'Create';
-            return `<input id="${p}_rt_name" class="text_pole" value="${esc(val)}" placeholder="Name, e.g. Fantasy World" aria-label="Template name">`
-                + btn('ok', mode === 'ren' ? 'fa-check' : 'fa-plus', ok, { cls: 'rtpl-pri' }) + btn('cancel', 'fa-xmark', 'Cancel');
-        }
-        if (mode === 'del') return `<div class="rtpl-note danger"><span>Delete "${esc(t.name)}"? This can't be undone.</span><span>${btn('cancel', 'fa-xmark', 'Keep')}${btn('delok', 'fa-trash-can', 'Delete', { cls: 'rtpl-pri' })}</span></div>`;
-        if (mode === 'switch') return `<div class="rtpl-note danger"><span>"${esc(t.name)}" has unsaved changes.</span><span>${btn('cancel', 'fa-xmark', 'Stay')}${btn('drop', 'fa-rotate-left', 'Discard and switch')}</span></div>`;
-        return '';
-    }
-
     function render() {
         const t = cur();
-        const opt = (x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.name)}</option>`;
-        const list = mine();
-        const chatSel = o.chatRow ? String(o.chatRow.get() || '') : '';
         root.innerHTML = `
           <div class="rtpl-head"><b>${esc(o.title)}</b><span class="rtpl-status" id="${p}_rt_status"></span></div>
           ${o.intro ? `<small class="rtpl-intro">${o.intro}</small>` : ''}
-          ${o.chatRow ? `<label class="rtpl-chat">${esc(o.chatRow.label || 'This chat uses')}
-            <select id="${p}_rt_chat" class="text_pole"><option value="">The active template (${esc(t.name)})</option>
-            ${[...list, ...o.builtIns].map(x => `<option value="${esc(x.id)}"${x.id === chatSel ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
-          <div class="rtpl-pick">
-            <select id="${p}_rt_sel" class="text_pole" aria-label="Active rules template">
-              <optgroup label="Mine">${list.length ? list.map(opt).join('') : '<option disabled>(none yet)</option>'}</optgroup>
-              <optgroup label="Built-in">${o.builtIns.map(opt).join('')}</optgroup>
-            </select>
-            <div class="rtpl-icons">
-              ${btn('new', 'fa-plus', 'New', { title: 'New template', iconOnly: true })}
-              ${btn('dup', 'fa-clone', 'Duplicate', { title: 'Duplicate this template', iconOnly: true })}
-              ${btn('ren', 'fa-pen', 'Rename', { title: 'Rename this template', iconOnly: true, off: t.builtIn })}
-              ${btn('del', 'fa-trash-can', 'Delete', { title: 'Delete this template', iconOnly: true, off: t.builtIn })}
-            </div>
-          </div>
-          <div class="rtpl-inline">${inlineHtml()}</div>
-          ${t.builtIn ? `<div class="rtpl-note warn"><span>Built-in rules are read-only.</span><span>${btn('dup', 'fa-clone', 'Duplicate to edit')}</span></div>` : ''}
+          ${t.builtIn
+        ? '<div class="rtpl-note warn"><span>Core rules are built in and read-only. To change them, copy the template at the top of TTRPG Rules.</span></div>'
+        : `<div class="rtpl-pick"><label for="${p}_rt_preset">Start from</label><select id="${p}_rt_preset" class="text_pole" aria-label="Start from"><option value="">(pick rules to put in the box)</option>${o.builtIns.map((b, n) => `<option value="${n}">${esc(b.name)}</option>`).join('')}</select></div>`}
           <textarea id="${p}_rt_json" class="text_pole rtpl-json" rows="14" spellcheck="false" aria-label="Rules JSON"${t.builtIn ? ' readonly' : ''}>${esc(text())}</textarea>
           <div class="rtpl-msgs" id="${p}_rt_msgs"></div>
           ${o.inherited ? `<details class="rtpl-inh"><summary>${esc(o.inheritedLabel || 'Every key, with what is filled in')}</summary><pre id="${p}_rt_inh" class="rtpl-json"></pre></details>` : ''}
           <div class="rtpl-foot">
-            <div>${btn('imp', 'fa-file-import', 'Import', { title: 'New template from a .json file' })}${btn('exp', 'fa-file-export', 'Export', { title: 'Download these rules as .json' })}
+            <div>${btn('imp', 'fa-file-import', 'Import', { title: 'Put a .json file in the box', off: t.builtIn })}${btn('exp', 'fa-file-export', 'Export', { title: 'Download these rules as .json' })}
               <input type="file" id="${p}_rt_file" accept=".json,application/json" hidden></div>
             <div><span id="${p}_rt_rev"></span><span id="${p}_rt_save"></span></div>
           </div>`;
         sync();
-        if (mode === 'new' || mode === 'dup' || mode === 'ren') { const n = $('name'); n.focus(); n.select(); }
     }
 
     /** Update status, messages and buttons without touching the box (so typing is never interrupted). */
@@ -265,7 +376,7 @@ export function mountRulesTemplates(opts) {
         const d = dirty();
         const pr = parsed();
         const status = $('status');
-        status.textContent = `Active: ${t.name}${t.builtIn ? ' (built-in)' : ''}${d ? ' · unsaved changes' : ''}`;
+        status.textContent = `Template: ${t.name}${t.builtIn ? ' (built-in)' : ''}${d ? ' · unsaved changes' : ''}`;
         status.classList.toggle('dirty', d);
         $('json').classList.toggle('bad', !!pr.err);
         let warn = [];
@@ -275,63 +386,22 @@ export function mountRulesTemplates(opts) {
             ...warn.map(w => `<div class="warn">⚠ ${esc(w)}</div>`),
             ...msgs.map(m => `<div class="${m.kind}">${esc(m.t)}</div>`),
         ].join('');
-        // opts.inherited(rules): the rules as they are used, missing keys filled in (read-only view)
         if (o.inherited && $('inh')) { let full = ''; try { full = pr.err ? '' : pretty(o.inherited(copy(pr.v))); } catch (e) { full = String(e.message || e); } $('inh').textContent = full; }
         $('rev').innerHTML = btn('rev', 'fa-rotate-left', 'Revert', { title: 'Throw away the changes in the box', off: !d });
         $('save').innerHTML = btn('save', 'fa-floppy-disk', 'Save', { title: `Save into "${t.name}" and use it`, cls: 'rtpl-pri', off: !d || t.builtIn || !!pr.err });
     }
 
-    function confirmName() {
-        const name = String($('name')?.value || '').trim();
-        const t = cur();
-        if (!name) { say('err', 'Type a name first.'); sync(); return; }
-        if (nameTaken(name, mode === 'ren' ? t.id : '')) { say('err', `There is already a template called "${name}".`); sync(); return; }
-        if (mode === 'ren') {
-            st().items[t.id].name = name;
-            o.save();
-            mode = '';
-            say('ok', `Renamed to "${name}".`);
-            render();
-            return;
-        }
-        const pr = parsed();
-        const rules = mode === 'dup' ? (pr.err ? copy(t.rules) : pr.v) : copy(o.newRules());
-        const id = uniqueId(name, exists);
-        st().items[id] = { name, rules, updatedAt: Date.now() };
-        mode = '';
-        const extra = activate(id);
-        say('ok', `Created "${name}". It is the active rules now.${extra}`);
-        render();
-    }
-
     function act(a) {
         const t = cur();
         msgs = [];
-        if (a === 'new' || a === 'dup' || a === 'ren' || a === 'del') {
-            if ((a === 'ren' || a === 'del') && t.builtIn) return;
-            mode = a;
-        } else if (a === 'cancel') { mode = ''; pending = ''; }
-        else if (a === 'ok') { confirmName(); return; }
-        else if (a === 'delok') {
-            const name = t.name;
-            delete st().items[t.id];
-            mode = '';
-            const extra = activate(o.builtIns[0].id);
-            say('ok', `Deleted "${name}". Now using "${cur().name}".${extra}`);
-        } else if (a === 'drop') {
-            const id = pending;
-            pending = '';
-            mode = '';
-            const extra = activate(id);
-            say('ok', `Now using "${cur().name}".${extra}`);
-        } else if (a === 'rev') { edit = null; say('info', 'Changes thrown away.'); }
+        if (a === 'rev') { edit = null; say('info', 'Changes thrown away.'); }
         else if (a === 'save') {
             const pr = parsed();
             if (t.builtIn || pr.err || !dirty()) return;
-            st().items[t.id].rules = pr.v;
-            st().items[t.id].updatedAt = Date.now();
-            const extra = activate(t.id);
-            say('ok', `Saved "${t.name}". It is in use now.${extra}`);
+            items()[t.id] = { rules: pr.v, updatedAt: Date.now() };
+            o.save();
+            edit = null;
+            say('ok', `Saved into "${t.name}". It is in use now.${applyRules(t.id)}`);
         } else if (a === 'imp') { $('file').click(); return; }
         else if (a === 'exp') {
             const pr = parsed();
@@ -354,11 +424,7 @@ export function mountRulesTemplates(opts) {
     });
     root.addEventListener('keydown', (e) => {
         const b = e.target.closest?.('[data-rt]');
-        if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!b.classList.contains('rtpl-off')) act(b.dataset.rt); return; }
-        if (e.target.id === `${p}_rt_name`) {
-            if (e.key === 'Enter') { e.preventDefault(); confirmName(); }
-            if (e.key === 'Escape') { e.preventDefault(); act('cancel'); }
-        }
+        if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!b.classList.contains('rtpl-off')) act(b.dataset.rt); }
     });
     root.addEventListener('input', (e) => {
         if (e.target.id !== `${p}_rt_json` || cur().builtIn) return;
@@ -368,37 +434,42 @@ export function mountRulesTemplates(opts) {
     });
     root.addEventListener('change', async (e) => {
         const id = e.target.id;
-        if (id === `${p}_rt_sel`) {
-            const want = e.target.value;
-            msgs = [];
-            if (dirty()) { pending = want; mode = 'switch'; render(); return; }
-            mode = '';
-            const extra = activate(want);
-            say('ok', `Now using "${cur().name}".${extra}`);
+        if (id === `${p}_rt_preset`) {
+            const b = o.builtIns[Number(e.target.value)];
+            if (!b || cur().builtIn) return;
+            edit = pretty(b.rules);
+            say('info', `"${b.name}" is in the box: Save to use it in "${cur().name}".`);
             render();
-        } else if (id === `${p}_rt_chat`) {
-            o.chatRow.set(e.target.value);
-            say('info', e.target.value ? 'Saved for this chat only.' : 'This chat follows the active template again.');
-            sync();
         } else if (id === `${p}_rt_file`) {
             const f = e.target.files?.[0];
             e.target.value = '';
-            if (!f) return;
+            if (!f || cur().builtIn) return;
             let rules;
             try { rules = JSON.parse(await f.text()); } catch (err) { say('err', `Import failed: ${err.message}`); sync(); return; }
             if (!isObj(rules)) { say('err', 'Import failed: the file must hold one JSON object { … }.'); sync(); return; }
-            const base = String(f.name || 'Imported').replace(/\.json$/i, '').trim() || 'Imported';
-            let name = base;
-            for (let n = 2; nameTaken(name, ''); n++) name = `${base} (${n})`;
-            const nid = uniqueId(name, exists);
-            st().items[nid] = { name, rules, updatedAt: Date.now() };
-            mode = '';
-            const extra = activate(nid);
-            say('ok', `Imported "${name}". It is the active rules now; rename it if you like.${extra}`);
+            edit = pretty(rules);
+            say('info', `"${f.name}" is in the box: Save to use it in "${cur().name}".`);
             render();
         }
     });
 
+    blocks.push({
+        /** The template in use is now id: its rules in use, the box shows them. */
+        follow(id) { edit = null; msgs = []; applyRules(id); render(); },
+        /** Template fromId was copied to toId: its rules (then the extension's own copy of the rest). */
+        copy(fromId, toId) {
+            items()[toId] = { rules: copy(rulesOf(fromId)), updatedAt: Date.now() };
+            o.save();
+            o.onCopy?.(fromId, toId);
+        },
+        /** Template id was deleted: its rules (then the rest of the extension's for it). */
+        remove(id) {
+            delete items()[id];
+            o.save();
+            o.onDelete?.(id);
+        },
+    });
+    applyRules(activeTemplateId());
     render();
     return { refresh: render, pane };
 }
