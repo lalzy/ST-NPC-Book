@@ -4,11 +4,12 @@
 import { MODULE } from '../constants.js';
 import { ctx, hasChat, meta } from '../core/context.js';
 import { instanceCreated } from '../core/extHooks.js';
-import { allTemplates, isRepeatable } from '../core/libraries.js';
+import { allTemplates, idTaken, isRepeatable } from '../core/libraries.js';
 import { runtime } from '../core/runtime.js';
 import { settings } from '../core/settings.js';
 import { clone } from '../core/utils.js';
-import { activeInstances, attachInstance, cloneScene, instanceFromTemplate, toScene } from '../logic/instances.js';
+import { castTypeOf } from '../logic/cast.js';
+import { activeInstances, addTemporary, attachInstance, cloneScene, instanceFromTemplate, toScene } from '../logic/instances.js';
 import { uniqueId } from '../logic/text.js';
 import { resolveRef } from '../logic/matching.js';
 import { renderRoster } from '../ui/roster/rosterBar.js';
@@ -131,7 +132,20 @@ export function addToScene(id, { another = false } = {}) {
     return id;
 }
 
-/** Take an NPC out of the scene. Its instance stays in the chat. */
+/**
+ * A temporary character in this chat, from a JSON card definition (see addTemporary): in the scene unless
+ * active: false, never stored as a card. type: 'main' / 'support' (default support). Returns its id, or null (no chat,
+ * or no name in the definition).
+ */
+export function addTemporaryToScene(def, { active = true, type = null } = {}) {
+    if (!hasChat()) return null;
+    const scene = cloneScene(currentScene());
+    const made = addTemporary(scene, def, { ...instanceOpts(), isTaken: idTaken, active, cast: castTypeOf(type), traitKeys: settings().traitKeys });
+    if (!made) return null;
+    writeCurrentScene(scene);
+    return made.instance.id;
+}
+
 /** A character died: out of the scene, and its instance marked dead (the card and the instance are kept). */
 export function markDead(id) {
     const scene = cloneScene(currentScene());
@@ -142,6 +156,7 @@ export function markDead(id) {
     return !!scene.instances[key];
 }
 
+/** Take an NPC out of the scene. Its instance stays in the chat. */
 export function removeFromScene(id) {
     const scene = cloneScene(currentScene());
     scene.active = scene.active.filter(x => x !== id);

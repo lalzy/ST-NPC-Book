@@ -5,7 +5,7 @@ import { lib, save } from '../../core/settings.js';
 import { idTaken } from '../../core/libraries.js';
 import { clone, downloadJson } from '../../core/utils.js';
 import { downscaleUrl, uploadPortrait } from '../../images/imageTools.js';
-import { ID_PATTERN, slugify, uniqueId } from '../../logic/text.js';
+import { cardFromJson } from '../../logic/cardJson.js';
 import { renderRoster } from '../roster/rosterBar.js';
 import { renderLibraryList } from './libraryList.js';
 
@@ -41,11 +41,11 @@ export async function importLibrary(e) {
         const list = Array.isArray(data) ? data : (data.npcs || []);
         let added = 0, renamed = 0;
         for (const raw of list) {
-            if (!raw?.name) continue;
-            let id = String(raw.id || '').toLowerCase();
-            if (!ID_PATTERN.test(id)) id = slugify(raw.name);
-            if (idTaken(id)) { id = uniqueId(id, x => idTaken(x)); renamed++; }
-            const npc = { portrait: '', description: '', details: '', traits: {}, height: '', pronouns: '', sexuality: '', sexualExperience: '', dialogue: [], ...raw, id, created: Date.now() };
+            const made = cardFromJson(raw, x => idTaken(x));
+            if (!made) continue;
+            if (made.renamed) renamed++;
+            const npc = { ...made.card, created: Date.now() };
+            const id = npc.id;
             if (String(npc.portrait).startsWith('data:')) {
                 try { npc.portrait = await uploadPortrait(npc.portrait, id); } catch (err) { console.warn('[NPC Book] portrait upload failed, keeping it inline', err); }
             }

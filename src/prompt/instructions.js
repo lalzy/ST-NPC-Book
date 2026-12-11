@@ -6,7 +6,9 @@ import { extsWith, pipe } from '../core/extHooks.js';
 import { fieldInstructions, fieldKey, identityFieldPrompts } from '../core/fields.js';
 import { extensions } from '../core/runtime.js';
 import { allTemplates } from '../core/libraries.js';
+import { traitsOf } from '../core/lockedTraits.js';
 import { settings } from '../core/settings.js';
+import { isMainCast, knownNpcLine } from '../logic/cast.js';
 import { resolveRef } from '../logic/matching.js';
 import { SLOTS } from '../logic/slots.js';
 import { normalize } from '../logic/text.js';
@@ -28,13 +30,13 @@ export function buildInstructionText() {
     const baseKeys = s.traitKeys.length ? s.traitKeys : ['race', 'age', 'gender', 'role'];
     // Identity fields from sister extensions (API 12) are asked for like the Identity keys, under their prompt name.
     const keys = [...baseKeys, ...identityFieldPrompts().filter(k => !baseKeys.some(b => fieldKey(b) === fieldKey(k)))];
-    // Known NPCs: only the people this chat has met (its instances), by id and name. Library templates are never sent:
-    // the LLM brings in whoever it needs and the tracker matches the name (see findLookups). Details of an NPC are sent
-    // only through {{npcScene}}, while that NPC is in the scene.
+    // Known NPCs: only this chat's main cast (see logic/cast.js), by id, name and role. Support characters and library
+    // templates are never listed: the LLM brings in whoever it needs and the tracker matches the name (see findLookups).
+    // Details of an NPC are sent only through {{npcScene}}: in the scene, or out of it while named in the last messages.
     const scene = promptScene();
     const trackUser = s.trackUser && userInScene(promptUser());
     const byName = (a, b) => String(a.name).localeCompare(String(b.name));
-    const libLines = Object.values(scene.instances).sort(byName).map(t => `${t.id}: ${t.name}`);
+    const libLines = Object.values(scene.instances).filter(isMainCast).sort(byName).map(t => knownNpcLine(t, traitsOf(t, 'instance')?.role));
     const text = String(s.instructions || '')
         .replaceAll('[[SPEAKER_RULE]]', s.enabled && s.speakerPortraits ? s.speakerRule : '')
         .replaceAll('[[OUTFIT_RULES]]', [s.trackOutfits ? s.outfitRules : '', trackUser ? DEFAULT_USER_RULE : '', fieldInstructions(), ...extInstructions()].filter(Boolean).join('\n'))

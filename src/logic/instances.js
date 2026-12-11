@@ -6,9 +6,12 @@
 //               It remembers a fingerprint of the template's card fields (templateSync), so a later change to the
 //               template can be shown and pulled in on request (syncFromTemplate). Nothing is pulled in by itself.
 //   Active    = ids of the instances in the scene right now (what is sent to the LLM). Holds no data.
+//   Temporary = an instance made straight from a JSON definition (addTemporary), with no card in any library. It lives
+//               only in this chat (temporary: true; instanceOf is its own id, which no card has).
 //
 // Scene shape: { instances: { [id]: Instance }, active: [id] }
 
+import { cardFromJson } from './cardJson.js';
 import { startingOutfit } from './outfit.js';
 
 /**
@@ -71,6 +74,38 @@ export function attachInstance(scene, id, library, opts) {
     }
     if (!scene.active.includes(id)) scene.active.push(id);
     return inst;
+}
+
+/** A definition with its top-level Identity keys ("gender": "male", "role": "guard") moved into its traits. */
+function traitsLifted(def, traitKeys) {
+    if (!def || typeof def !== 'object' || Array.isArray(def)) return def;
+    const keys = new Set((traitKeys || []).map(k => String(k).toLowerCase()));
+    const out = { ...def, traits: { ...(def.traits || {}) } };
+    for (const [k, v] of Object.entries(def)) {
+        if (!keys.has(k.toLowerCase()) || typeof v === 'object') continue;
+        out.traits[k.toLowerCase()] = String(v ?? '');
+        delete out[k];
+    }
+    return out;
+}
+
+/**
+ * A temporary character: a new instance made from a JSON card definition (see cardFromJson: it needs a `name`), put in
+ * the scene (unless active: false) and never stored as a card. Its id is the definition's id, or made from the name,
+ * kept free of every card (isTaken) and of this scene's instances. cast: 'main' / 'support' (see cast.js; none is
+ * support). traitKeys: Identity keys that may also be written at the top level of the definition ("role": "guard").
+ * Other options as for instanceFromTemplate.
+ * Mutates the scene. Returns { instance, renamed } (renamed: the asked-for id was taken), or null without a name.
+ */
+export function addTemporary(scene, def, { isTaken = () => false, active = true, cast = null, traitKeys = [], ...opts } = {}) {
+    const made = cardFromJson(traitsLifted(def, traitKeys), x => !!isTaken(x) || !!scene.instances[x]);
+    if (!made) return null;
+    const inst = instanceFromTemplate(made.card, opts);
+    inst.temporary = true;
+    if (cast) inst.cast = cast;
+    scene.instances[inst.id] = inst;
+    if (active && !scene.active.includes(inst.id)) scene.active.push(inst.id);
+    return { instance: inst, renamed: made.renamed };
 }
 
 /** Templates that this scene has not instanced yet (the only templates a chat may still draw from). */

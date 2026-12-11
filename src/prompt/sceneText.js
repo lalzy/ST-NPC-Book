@@ -6,9 +6,10 @@ import { profileOf } from '../core/npcs.js';
 import { pipe } from '../core/extHooks.js';
 import { attrsWithFields, sectionXml } from '../core/fields.js';
 import { traitsOf } from '../core/lockedTraits.js';
-import { extensions } from '../core/runtime.js';
+import { extensions, runtime } from '../core/runtime.js';
 import { settings } from '../core/settings.js';
 import { indent, xa, xt } from '../core/utils.js';
+import { MENTION_DEPTH, mentionedOffScene } from '../logic/cast.js';
 import { exposureSummary, resolveOutfit } from '../logic/outfit.js';
 import { PROFILE_FIELDS } from '../logic/profile.js';
 import { normalize } from '../logic/text.js';
@@ -125,16 +126,33 @@ function buildCharBlock(inst) {
     return [`<char${rootAttrs}>`, ...inner.map(x => indent(x, 2)), '</char>'].join('\n');
 }
 
+/** The latest MENTION_DEPTH messages the prompt is built on (a reply being regenerated or swiped is not one of them). */
+function recentTexts() {
+    const chat = ctx().chat || [];
+    const end = Number.isInteger(runtime.genCtx?.targetIdx) ? runtime.genCtx.targetIdx : chat.length;
+    return chat.slice(0, end).filter(m => m && !m.is_system).slice(-MENTION_DEPTH).map(m => String(m.mes ?? ''));
+}
+
+/** Characters out of the scene whose name or role is in the latest messages: their full blocks, marked as not here. */
+function buildMentionedBlock() {
+    const list = mentionedOffScene(promptScene(), recentTexts(), (i) => traitsOf(i, 'instance')?.role);
+    if (!list.length) return '';
+    const note = '<note>Not in this scene; they were mentioned. Do not write them as present unless they arrive.</note>';
+    return ['<mentioned_characters>', indent(note, 2), ...list.map(buildCharBlock), '</mentioned_characters>'].join('\n');
+}
+
 export function buildSceneText() {
     const s = settings();
     if (!s.enabled || !hasChat()) return '';
     const roster = promptRoster();
     const userBlock = buildUserBlock();
-    if (!roster.length && !userBlock) return '';
+    const mentioned = buildMentionedBlock();
+    if (!roster.length && !userBlock && !mentioned) return '';
     const parts = [];
     if (s.sceneHeader) parts.push(s.sceneHeader);
     if (userBlock) parts.push(userBlock);
     if (roster.length) parts.push(['<characters>', ...roster.map(buildCharBlock), '</characters>'].join('\n'));
+    if (mentioned) parts.push(mentioned);
     // Sister extensions may rewrite the finished scene text (transformScene); without any it is returned as built.
     return String(pipe('transformScene', parts.join('\n'), { roster }) ?? '');
 }

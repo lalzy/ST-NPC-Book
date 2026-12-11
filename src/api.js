@@ -18,7 +18,7 @@ import { cleanId, normalize, pickEnum, slugify, uniqueId } from './logic/text.js
 import { closestEnum } from './logic/enumMatch.js';
 import { updateAutoInjection } from './prompt/injection.js';
 import { currentUser, personaData, personaIdentity, personaKey, userIdentity } from './scene/persona.js';
-import { addToScene, currentScene, currentRoster, findInstance, markDead, promptScene, removeFromScene, rosterAtMessage, writeCurrentScene } from './scene/roster.js';
+import { addTemporaryToScene, addToScene, currentScene, currentRoster, findInstance, markDead, promptScene, removeFromScene, rosterAtMessage, writeCurrentScene } from './scene/roster.js';
 import { avatarHtml } from './ui/avatar.js';
 import { injectStyle } from './ui/injectStyle.js';
 import { refreshTraitLocks, selectTemplate } from './ui/library/editor.js';
@@ -84,8 +84,13 @@ import { readFileAsDataUrl, uploadImage } from './images/imageTools.js';
  *     rules for the template in use (no template picker of its own).
  *  33 removed ttrpgRules (API 27, 32): the TTRPG Rules drawer and the TTRPG templates moved to NPC Book - TTRPG, which
  *     owns the RPG rules now.
+ *  34 added createTemporary(def, { active?, type? }) -> id | null: a character for this chat only, made from a JSON card
+ *     definition (no card in any library; instance.temporary is true). Greetings: a cast entry's "temporary": { card }.
+ *     Main cast / support (instance.cast): a greeting's cast is main unless "type": "support"; everyone else is support.
+ *     Only main cast is listed in Known NPCs; anyone out of the scene whose name or role is in the last 4 messages gets
+ *     their full <char> block under <mentioned_characters>.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 33;
+export const API_VERSION = 34;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -265,6 +270,13 @@ export function exposePublicApi() {
         libraryOf: (id) => (lib()[String(id ?? '')] ? 'npcbook' : libraryOf(id)?.id ?? null),
         /** Put a card (any library) or this chat's instance into the scene. */
         addToScene: (id, opts) => addToScene(id, opts),
+        /**
+         * A temporary character (API 34): a new instance in this chat made from a JSON card definition ({ name, id?,
+         * description?, traits?, outfit?, ext?, … }, the NPC card shape; name required), never stored as a card. In the
+         * scene unless { active: false }. type: 'main' (always known to the LLM) or 'support' (default). Returns its
+         * id (made unique across every library and this chat), or null.
+         */
+        createTemporary: (def, opts) => addTemporaryToScene(def, opts),
         isRepeatable: (card) => isRepeatable(card),
         /** Take an NPC out of the scene (its instance stays in the chat). */
         removeFromScene: (id) => removeFromScene(id),

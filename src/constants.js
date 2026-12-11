@@ -16,7 +16,7 @@ Write your reply as usual. Then, at the very end, add one <npcs> block that reco
 
 Put in the block:
 - A character already in the scene whose posture, state, feelings or clothing changed in your reply: their "id" and only the fields that changed. Compare with the scene: if a character's mood in your reply no longer matches their listed state (listed Calm, but your reply shows cold anger), that is a change, so give the new state.
-- A character who arrived: their "id" from Known NPCs, plus "posture" and "state". Anyone else (or a different person who shares a name) gets "id": "to_be_allocated" (with more than one new character in a reply: "to_be_allocated_2", "to_be_allocated_3"), "name" and "new": true, plus "traits" with [[TRAIT_KEYS]], the profile fields, and an "outfit" for what they wear now (clothing that fits their role: a guard wears armor, a uniform, boots), as in the example. Bring in whoever the story needs; you do not need a list to do so. Their speaker block is <npc id="to_be_allocated">...</npc>; the real id is filled in afterwards. A speaker tag holds ONLY the id: never put name, traits, posture, outfit or any other data in it. All character data goes in the <npcs> block.
+- A character who arrived: their "id" from Known NPCs (or their <char> block), plus "posture" and "state". Anyone else (or a different person who shares a name) gets "id": "to_be_allocated" (with more than one new character in a reply: "to_be_allocated_2", "to_be_allocated_3"), "name" and "new": true, plus "traits" with [[TRAIT_KEYS]], the profile fields, and an "outfit" for what they wear now (clothing that fits their role: a guard wears armor, a uniform, boots), as in the example. Bring in whoever the story needs; you do not need a list to do so. Their speaker block is <npc id="to_be_allocated">...</npc>; the real id is filled in afterwards. A speaker tag holds ONLY the id: never put name, traits, posture, outfit or any other data in it. All character data goes in the <npcs> block.
 - Track characters who matter: anyone with a name, and the first individual who speaks to or deals directly with [[USER]] (the guard who stops them at the gate, the innkeeper, a shopkeeper). Name an unnamed one by role, e.g. "Gate Guard". Guards, patrons and townsfolk who only watch or stand around are background: leave them out. At most [[MAX_NEW]] new characters per reply.
 - A character who left: {"id": "...", "left": true}.
 - A character who died: {"id": "...", "dead": true}. They leave the scene for good (their card is kept).
@@ -40,7 +40,7 @@ Example:
 ]
 </npcs>
 
-Known NPCs, people this story has already met (id: name; their details appear in the scene when they are present):
+Known NPCs, the main cast of this story (their details appear in the scene when they are present):
 [[LIBRARY]]
 </npc_tracking_switch >`;
 

@@ -15,6 +15,8 @@ To prevent LLM Hallucination drift (User is standing, hair swaying in the wind, 
 - Profile generation if a character doesn't have one already.
 - Speaker Cards with (optional) portrait' and their own dialogue color.
 - Set starting cast in greetings (with per-greeting overrides).
+- Temporary characters: create a story's own characters in the greeting JSON. They are kept for that chat only and never clutter your NPC Library.
+- Main cast and support characters: the main cast is always known to the LLM, support characters only while they are in the scene or mentioned.
 - Export/import of characters
 - LLM assisted Generation of character fields (if desired).
 - Extendable: See [Sister extensions](#existing-sister-extensions) below for some that's been made.
@@ -61,9 +63,14 @@ For wardrobe functionality (clothing ownership tracking) install the [wardrobe e
 
 
 ### NPC tracking
-Current met NPCs are tracked in the metadata of the chat. So if you meet 30 NPCs, 30NPC IDs are tracked in the metadata sent to the LLM each message (only the name/ID is sent). So even if you have 5000+ NPCs created, they will not be sent to the LLM.
+Every NPC a chat has met is kept in the chat's metadata, so even if you have 5000+ NPCs created, only the ones in this story matter. Each of them is either **main cast** or **support**:
 
-When the LLM decides it want a new character introduced, you will get a pop-up of best-fit NPCs that you already have in your books and can pick one (it will retroactively change the response to fit the NPC you picked), or use the one the LLM decided to generate (it will then become a known NPC with it's name sent even when not in a scene).
+- **Main cast** (everyone in a greeting's starting cast, unless it says `"type": "support"`): always known to the LLM, sent as one line each, even when not in the scene: `NPC: ID: town_guard_hal, Name: Hal, Role: guard captain`.
+- **Support** (everyone else, such as the characters the LLM brings in): not sent once they leave the scene.
+
+Anyone in the scene gets their full definition sent. Anyone out of the scene (main or support) whose name or role is mentioned in the last 4 messages gets their full definition too, marked as not present, so the LLM remembers who they are.
+
+When the LLM decides it want a new character introduced, you will get a pop-up of best-fit NPCs that you already have in your books and can pick one (it will retroactively change the response to fit the NPC you picked), or use the one the LLM decided to generate (it will then become a new NPC in your NPC Library, and a support character in this chat).
 
 ![Image of NPC popup](https://github.com/lalzy/ST-NPC-Book/raw/main/image6.png)
 
@@ -82,6 +89,26 @@ You can define the starting cast of characters and their states by adding a json
 ```
 ````
 Any states override will not replace or affect the template, and only the current chat. 
+
+### Temporary characters
+A greeting can also create a character that only exists in this story: it is kept and saved with the chat (it rolls back with swipes like everyone else), but it is never added to your NPC Library. Give the entry a `"temporary"` card:
+
+Example: Suzie is in your NPC Library, her husband Hal is not. Hal is made for this story, and with the [Relationships](https://github.com/lalzy/ST-NPC-Book-relationships) extension both get the relationship to each other (each entry sets its own side, and either can name the other, wherever it is in the list):
+
+````
+```json
+{
+  "characters": [
+    {"id": "suzie", "posture": "sitting", "relationships": {"hal": {"type": "Spouse", "attitude": "Warm"}}},
+    {"id": "hal", "temporary": {"name": "Hal", "gender": "male", "role": "guard captain", "details": "Suzie's husband. A scarred veteran who trusts nobody."},
+     "posture": "standing", "relationships": {"suzie": {"type": "Spouse", "attitude": "Devoted"}}}
+  ]
+}
+```
+Hal the guard captain stands behind his wife Suzie, eyeing you suspiciously.
+````
+
+An alternate greeting without Hal simply has no Hal in that story.
 
 
 For a detailed listing of all overrides see [json parameters bellow](#all-json-parameters)
@@ -147,14 +174,33 @@ Every entry needs an `id`. Every other field is optional, and a field you leave 
 
 | Field | Also accepted | Value | What it does |
 |---|---|---|---|
-| `id` | (required) | text | The NPC's id or exact name in the NPC Library. If this chat already has that NPC, its chat copy is used. Unknown ids are skipped with a "Not in the NPC Library" warning. |
+| `id` | (required) | text | The NPC's id or exact name in the NPC Library. If this chat already has that NPC, its chat copy is used. Unknown ids are skipped with a "Not in the NPC Library" warning, unless the entry has `temporary`. |
+| `temporary` | | a card, see **Temporary character fields** | Creates a character for this chat only (never added to the NPC Library), with this entry's `id`. If the id is already taken by a card, it gets `_2` added (with a warning). |
+| `type` | | `"main"` / `"support"` | `"main"` (the default for a greeting's characters): always known to the LLM, even when not in the scene. `"support"`: only sent while in the scene, or when mentioned in the last 4 messages. |
+| `in_scene` | `in-scene`, `inScene`, `present` | `true` / `false` (also `"yes"`/`"no"`, `"in"`/`"out"`, `1`/`0`) | `false`: the NPC is part of the story (main cast stays known to the LLM) but not in the current scene. Leave it out, or use `true`, to start in the scene. |
 | `posture` | `pose`, `position` | text | Starting posture. It is matched to your posture list ignoring case (`"sitting"` becomes "Sitting"). Text that isn't on the list is used as written. |
 | `mood` | `state` | text | Starting mood. It is matched to your mood list ignoring case, otherwise used as written. |
 | `feelings` | `feeling`, `thoughts` | text | Starting thoughts or feelings. |
 | `clothing` | `clothes`, `outfit`, `wearing`, `wear` | see **Clothing values** | Changes the starting outfit. |
 | any slot name | see **Slot names** | see **Clothing values** | Same as `"clothing": {"<slot>": …}`. For example, `"feet": "black socks"` empties the feet slot and then puts on black socks. |
 
-Any other field shows an "unknown field" warning, unless a sister extension claims it (for example `occupation` with the Occupation extension).
+Any other field shows an "unknown field" warning, unless a sister extension claims it (for example `occupation` with the Occupation extension, or `relationships` with the Relationships extension, which can also name temporary characters from the same block).
+
+#### Temporary character fields
+
+The same fields as an NPC card (and an exported NPC). Only `name` is required.
+
+| Field | Value | What it does |
+|---|---|---|
+| `name` | text (required) | The character's name. |
+| `description` | text | One-line description. |
+| `details` | text | Full profile: appearance, personality, background, manner of speech. Sent to the LLM. |
+| `traits` | object, e.g. `{"race": "human", "age": "45", "gender": "male", "role": "guard captain"}` | Identity traits. Your Identity keys can also be written directly, like `"gender": "male"` or `"role": "guard captain"`. `role` is what the LLM sees on the main cast line, and a mention of it sends the character's details. |
+| `height`, `pronouns`, `sexuality`, `sexualExperience` | text | Profile. Pronouns default from gender. |
+| `portrait` | image URL or path | Portrait. Without one, it is generated when **Generate missing portraits** is on (needs the Image Generation extension). |
+| `color` | `#rrggbb` | Dialogue color. |
+| `outfit` | list of items, e.g. `[{"name": "chainmail", "slots": ["cover"]}]` | What they wear at the start. The entry's `clothing` (and slot keys) still apply on top. |
+| `dialogue` | list of `{"kind": "always" \| "mood" \| "situation", "value": "…", "text": "…"}` | Dialogue examples, as on a card. |
 
 #### User (`"id": "user"`)
 

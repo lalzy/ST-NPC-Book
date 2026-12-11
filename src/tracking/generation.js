@@ -110,13 +110,12 @@ function greetingCast(idx, base) {
     const msg = (c.chat || [])[idx];
     const scene = cloneScene(base);
     const snaps = [snapOf(msg), ...(Array.isArray(msg?.swipe_info) ? msg.swipe_info.map(si => si?.extra?.[MODULE]) : [])].filter(Boolean);
-    const greet = snaps.find(x => x.greeting && toScene(x.post).active.length);
+    const greet = snaps.find(x => x.greeting && Object.keys(toScene(x.post).instances).length);
     if (greet) {
         const g = toScene(greet.post);
-        for (const id of g.active) {
-            if (!scene.instances[id] && g.instances[id]) scene.instances[id] = clone(g.instances[id]);
-            if (scene.instances[id] && !scene.active.includes(id)) scene.active.push(id);
-        }
+        // every character the greeting made (also those it keeps out of the scene), only its active ones in the scene
+        for (const [id, inst] of Object.entries(g.instances)) if (!scene.instances[id]) scene.instances[id] = clone(inst);
+        for (const id of g.active) if (scene.instances[id] && !scene.active.includes(id)) scene.active.push(id);
     }
     const assistantMode = c.characterId === undefined && !c.groupId;
     if (s.trackChar && !assistantMode && !c.groupId && c.name2) {

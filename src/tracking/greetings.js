@@ -4,10 +4,11 @@ import { MODULE } from '../constants.js';
 import { ctx, hasChat, meta } from '../core/context.js';
 import { claimedEntryKeys, outfitCatalog, runEntryHooks, transformEntry } from '../core/extHooks.js';
 import { settings } from '../core/settings.js';
-import { allTemplates } from '../core/libraries.js';
+import { allTemplates, idTaken } from '../core/libraries.js';
 import { clone, esc, sig } from '../core/utils.js';
 import { applyCastOverrides, extractCharacterList } from '../logic/castList.js';
-import { attachInstance, cloneScene, toScene } from '../logic/instances.js';
+import { castTypeOf } from '../logic/cast.js';
+import { addTemporary, attachInstance, cloneScene, toScene } from '../logic/instances.js';
 import { resolveOutfit } from '../logic/outfit.js';
 import { resolveRef } from '../logic/matching.js';
 import { normalize } from '../logic/text.js';
@@ -87,10 +88,50 @@ function parseBool(v) {
     return null;
 }
 
+/**
+ * Read and remove an entry's "in_scene" override (also "in-scene", "inScene", "present"): true / false, or null when
+ * it is not there or can't be read (then a warning is noted for `who`).
+ */
+function takeInScene(overrides, who, notes) {
+    const key = Object.keys(overrides).find(k => IN_SCENE_KEYS.includes(k.toLowerCase().replace(/[-\s]/g, '_')));
+    if (key === undefined) return null;
+    const v = parseBool(overrides[key]);
+    delete overrides[key];
+    if (v === null) notes.warnings.add(`${who}: "${key}" should be true or false`);
+    return v;
+}
+
+/** Read and remove an entry's "type": 'main' (also when missing or unreadable, with a warning) or 'support'. */
+function takeCastType(overrides, who, notes) {
+    const key = Object.keys(overrides).find(k => normalize(k) === 'type');
+    if (key === undefined) return 'main';
+    const v = castTypeOf(overrides[key]);
+    delete overrides[key];
+    if (!v) notes.warnings.add(`${who}: "type" should be "main" or "support" (kept as main)`);
+    return v ?? 'main';
+}
+
 function isUserRef(ref) {
     const n = normalize(ref);
     const name1 = normalize(ctx().name1);
     return ['user', 'you', 'persona'].includes(n) || (!!name1 && n === name1 && !allTemplates()[String(ref).trim().toLowerCase()]);
+}
+
+/**
+ * A cast entry with "temporary": the chat's temporary character with that id (an earlier greeting made it), put in the
+ * scene, else a new one from the definition (it needs a "name"). Returns the instance, or null with a warning noted.
+ */
+function temporaryCastMember(scene, ref, def, notes) {
+    const own = scene.instances[String(ref).trim().toLowerCase()];
+    if (own?.temporary) return attachInstance(scene, own.id, {}, instanceOpts());
+    if (!def || typeof def !== 'object' || Array.isArray(def)) {
+        notes.warnings.add(`${ref}: "temporary" should be the character's card, e.g. {"name": "Gate Guard"}`);
+        return null;
+    }
+    const made = addTemporary(scene, { ...def, id: ref }, { ...instanceOpts(), isTaken: idTaken, traitKeys: settings().traitKeys });
+    if (!made) { notes.warnings.add(`${ref}: a temporary character needs a "name"`); return null; }
+    if (made.renamed) notes.warnings.add(`${ref}: that id is taken, so the temporary character is "${made.instance.id}"`);
+    return made.instance;
 }
 
 /**
@@ -104,6 +145,9 @@ function applyIntroCast(entries, carried, user, notes) {
     const scene = cloneScene(carried);
     let u = clone(user);
     const claimed = claimedEntryKeys();
+    // First every character of the block joins the chat (temporary ones are made), then each entry is applied, so an
+    // entry can name any character of the same block (e.g. a relationship to a temporary character listed after it).
+    const cast = [];
     for (const raw of entries || []) {
         // Sister extensions may rewrite or drop a cast entry (transformEntry), and keys they claim (entryKeys) are theirs:
         // NPC Book does not warn about them. With no extensions this is the entry as written.
@@ -111,15 +155,31 @@ function applyIntroCast(entries, carried, user, notes) {
         if (!full) continue;
         const { id: ref, ...rest } = full;
         const e = { ref: String(ref ?? raw.ref), overrides: Object.fromEntries(Object.entries(rest).filter(([k]) => !claimed.has(k.toLowerCase()))) };
-        if (isUserRef(e.ref)) {
-            // "in_scene": false starts the scene without the user (also "in-scene", "inScene", "present"). Leave it out to keep them in.
-            const sceneKey = Object.keys(e.overrides).find(k => IN_SCENE_KEYS.includes(k.toLowerCase().replace(/[-\s]/g, '_')));
-            if (sceneKey !== undefined) {
-                const v = parseBool(e.overrides[sceneKey]);
-                if (v === null) notes.warnings.add(`${ctx().name1}: "${sceneKey}" should be true or false`);
-                else u = { ...u, absent: !v };
-                delete e.overrides[sceneKey];
-            }
+        if (isUserRef(e.ref)) { cast.push({ full, e, inst: null }); continue; }
+        // "temporary": { card } makes a character for this chat only (no card in the NPC Library).
+        const tmpKey = Object.keys(e.overrides).find(k => normalize(k) === 'temporary');
+        let inst = null;
+        if (tmpKey !== undefined) {
+            const def = e.overrides[tmpKey];
+            delete e.overrides[tmpKey];
+            inst = temporaryCastMember(scene, e.ref, def, notes);
+            if (!inst) continue;
+        } else {
+            const id = resolveRef(e.ref, scene.instances) ?? resolveRef(e.ref, allTemplates());
+            inst = id ? attachInstance(scene, id, allTemplates(), instanceOpts()) : null;
+            if (!inst) { notes.missing.add(e.ref); continue; }
+        }
+        // "in_scene": false: this chat has them, but they are not in the scene.
+        if (takeInScene(e.overrides, e.ref, notes) === false) scene.active = scene.active.filter(x => x !== inst.id);
+        // "type": a greeting's cast is main cast (always known to the LLM) unless it says "support".
+        inst.cast = takeCastType(e.overrides, e.ref, notes);
+        cast.push({ full, e, inst });
+    }
+    for (const { full, e, inst } of cast) {
+        if (!inst) {
+            // "in_scene": false starts the scene without the user. Leave it out to keep them in.
+            const inScene = takeInScene(e.overrides, ctx().name1, notes);
+            if (inScene !== null) u = { ...u, absent: !inScene };
             const p = personaData();
             const worn = resolveOutfit(u.outfit);
             const cat = outfitCatalog({ source: 'greeting', kind: 'user', id: 'user', subject: p, ext: { ...(p.ext || {}), ...(u.ext || {}) } });
@@ -127,20 +187,17 @@ function applyIntroCast(entries, carried, user, notes) {
             const outfitChanged = JSON.stringify(r.instance.outfit) !== JSON.stringify(worn);
             u = { ...u, posture: r.instance.posture, outfit: r.instance.outfit, dressed: u.dressed || outfitChanged };
             r.warnings.forEach(w => notes.warnings.add(`${ctx().name1}: ${w}`));
-            runEntryHooks({ kind: 'user', source: 'greeting', id: 'user', name: ctx().name1, entry: full, isNew: false, user: u },
+            runEntryHooks({ kind: 'user', source: 'greeting', id: 'user', name: ctx().name1, entry: full, isNew: false, user: u, scene },
                 (x) => u.ext?.[x] ?? personaData().ext?.[x],
                 (x, d) => { u.ext = { ...(u.ext || {}), [x]: d }; });
             continue;
         }
-        const id = resolveRef(e.ref, scene.instances) ?? resolveRef(e.ref, allTemplates());
-        const inst = id ? attachInstance(scene, id, allTemplates(), instanceOpts()) : null;
-        if (!inst) { notes.missing.add(e.ref); continue; }
         const cat = outfitCatalog({ source: 'greeting', kind: 'char', id: inst.id, subject: inst, ext: inst.ext || {} });
         const r = applyCastOverrides({ ...inst, outfit: resolveOutfit(inst.outfit) }, e.overrides, { ...opts, catalog: cat.items, strict: cat.strict });
         if (JSON.stringify(r.instance.outfit) !== JSON.stringify(inst.outfit)) r.instance.dressed = true;
         Object.assign(inst, r.instance);
         r.warnings.forEach(w => notes.warnings.add(`${inst.name}: ${w}`));
-        runEntryHooks({ kind: 'char', source: 'greeting', id: inst.id, name: inst.name, entry: full, isNew: false, instance: inst },
+        runEntryHooks({ kind: 'char', source: 'greeting', id: inst.id, name: inst.name, entry: full, isNew: false, instance: inst, scene },
             (x) => inst.ext?.[x],
             (x, d) => { inst.ext = inst.ext || {}; inst.ext[x] = d; });
     }
