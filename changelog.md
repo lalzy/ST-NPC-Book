@@ -1,6 +1,8 @@
 # 0.9.4
 - Fixing dead paths, UTs etc.
 - API change allowing NPCBook to send user/LLM messages to other extensions
+- Added support for support vs main cast. Main cast is tracked/sent to LLM (specifically; their name, role and ID) while support is not.
+- Added temporary characters. Temporary characters work like main/support cast above however will not be written to the NPC Book. It is to allow flexibility in creating characters in your greeting messages.
 
 # 0.9.3
 - API Changes (including hooking for a "cutscene" system)
