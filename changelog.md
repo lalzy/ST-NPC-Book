@@ -1,3 +1,7 @@
+#0.9.5
+- Added inner-thoughts - using `
+- Added ability to append to details in opening message (in-case character has different back stories etc depending on the greeting)
+
 # 0.9.4
 - Fixing dead paths, UTs etc.
 - API change allowing NPCBook to send user/LLM messages to other extensions

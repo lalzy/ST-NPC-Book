@@ -86,7 +86,38 @@ export function parseLenientJson(raw) {
     const end = Math.max(endArr, endObj);
     if (end >= 0) s = s.slice(0, end + 1);
     s = s.replace(/[“”]/g, '"').replace(/[‘’]/g, '\'');
-    return JSON.parse(quoteBareWords(stripTrailingCommas(s)));
+    return JSON.parse(escapeControlCharsInStrings(quoteBareWords(stripTrailingCommas(s))));
+}
+
+/** Escape raw control characters (newlines, tabs, etc.) inside JSON string literals so multi-line strings parse cleanly. */
+export function escapeControlCharsInStrings(json) {
+    const s = String(json ?? '');
+    let out = '';
+    let inStr = false;
+    for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (!inStr) {
+            if (ch === '"') inStr = true;
+            out += ch;
+            continue;
+        }
+        if (ch === '\\') {
+            out += ch + (s[i + 1] ?? '');
+            i++;
+            continue;
+        }
+        if (ch === '"') { inStr = false; out += ch; continue; }
+        const code = ch.charCodeAt(0);
+        if (code < 0x20) {
+            if (ch === '\r') { out += s[i + 1] === '\n' ? (i++, '\\n') : '\\r'; }
+            else if (ch === '\n') out += '\\n';
+            else if (ch === '\t') out += '\\t';
+            else out += `\\u${code.toString(16).padStart(4, '0')}`;
+            continue;
+        }
+        out += ch;
+    }
+    return out;
 }
 
 /** Quote bare words outside strings: ["Melee", 11, A] → ["Melee", 11, "A"]. Numbers, true, false, null stay. */
@@ -271,7 +302,7 @@ export function extractJsonKey(text, key) {
         const raw = src.slice(valAt, end);
         let value;
         let error = null;
-        try { value = JSON.parse(stripTrailingCommas(raw)); } catch (e) { error = e?.message || String(e); }
+        try { value = JSON.parse(escapeControlCharsInStrings(stripTrailingCommas(raw))); } catch (e) { error = e?.message || String(e); }
 
         // Cut the key out, with one comma next to it, keeping the other keys' layout.
         let cutA = keyAt;

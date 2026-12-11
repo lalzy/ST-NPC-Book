@@ -79,6 +79,13 @@ test('extractJsonKey: a key nested in another key is not taken; a cut-off value 
     assert.equal(r.cleaned, cut);
 });
 
+test('extractJsonKey: raw newlines and tabs inside string literals are escaped before parsing', () => {
+    const msg = 'Hi\n```json\n{\n  "characters": [{"id": "lily", "details": {"mode": "append", "text": "Line 1.\n</inner-conflict>\n<backstory>\tLine 2.\\nLine 3."}}]\n}\n```';
+    const r = extractJsonKey(msg, 'characters');
+    assert.equal(r.error, null);
+    assert.equal(r.value[0].details.text, 'Line 1.\n</inner-conflict>\n<backstory>\tLine 2.\nLine 3.');
+});
+
 test('extractTracker: one <npcs> block is parsed and removed; text before stays', () => {
     const r = extractTracker('She smiles.\n<npcs>[{"id": "lily", "posture": "sitting"}]</npcs>');
     assert.equal(r.found, true);
