@@ -181,6 +181,7 @@ Every entry needs an `id`. Every other field is optional, and a field you leave 
 | `posture` | `pose`, `position` | text | Starting posture. It is matched to your posture list ignoring case (`"sitting"` becomes "Sitting"). Text that isn't on the list is used as written. |
 | `mood` | `state` | text | Starting mood. It is matched to your mood list ignoring case, otherwise used as written. |
 | `feelings` | `feeling`, `thoughts` | text | Starting thoughts or feelings. |
+| `details` | `detail` | text, or `{"mode": "append" \| "prepend" \| "replace", "text": "…"}` | Replaces this chat instance's details (plain text or `"replace"`), or adds to the end/start (`"append"` / `"prepend"`). Also accepts `value`/`content`/`details` for text, shorthand `{"append": "…"}`, and optional `"separator"` (default `\n\n`). |
 | `clothing` | `clothes`, `outfit`, `wearing`, `wear` | see **Clothing values** | Changes the starting outfit. |
 | any slot name | see **Slot names** | see **Clothing values** | Same as `"clothing": {"<slot>": …}`. For example, `"feet": "black socks"` empties the feet slot and then puts on black socks. |
 

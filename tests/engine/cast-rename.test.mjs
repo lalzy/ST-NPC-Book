@@ -51,6 +51,45 @@ test('applyCastOverrides: posture / state through the lists (text kept when no m
     assert.equal(inst.outfit.length, 1, 'the instance passed in is not changed');
 });
 
+test('applyCastOverrides: details overwrite by default, or append / prepend via mode object', () => {
+    const inst = { id: 'suzie', details: 'Blunt tavern keeper.' };
+    // Plain string overwrites
+    assert.equal(applyCastOverrides(inst, { details: 'Brand new profile.' }).instance.details, 'Brand new profile.');
+    // mode: "append" adds to the end without overwriting
+    assert.equal(
+        applyCastOverrides(inst, { details: { mode: 'append', text: 'Tonight she hides a dagger.' } }).instance.details,
+        'Blunt tavern keeper.\n\nTonight she hides a dagger.',
+    );
+    // Alternate text keys and shorthand
+    assert.equal(
+        applyCastOverrides(inst, { details: { mode: 'append', value: 'Extra note.', separator: ' ' } }).instance.details,
+        'Blunt tavern keeper. Extra note.',
+    );
+    assert.equal(
+        applyCastOverrides(inst, { details: { append: 'Shorthand note.' } }).instance.details,
+        'Blunt tavern keeper.\n\nShorthand note.',
+    );
+    // Empty existing details: append just sets the text without leading separator
+    assert.equal(
+        applyCastOverrides({ id: 'suzie', details: '' }, { details: { mode: 'append', text: 'Only this.' } }).instance.details,
+        'Only this.',
+    );
+    // mode: "prepend" and object without mode (defaults to replace)
+    assert.equal(
+        applyCastOverrides(inst, { details: { mode: 'prepend', text: 'Secretly a spy.' } }).instance.details,
+        'Secretly a spy.\n\nBlunt tavern keeper.',
+    );
+    assert.equal(
+        applyCastOverrides(inst, { details: { text: 'Replaced without mode.' } }).instance.details,
+        'Replaced without mode.',
+    );
+    // Unknown mode keeps existing details and warns
+    const bad = applyCastOverrides(inst, { details: { mode: 'merge', text: 'x' } });
+    assert.equal(bad.instance.details, 'Blunt tavern keeper.');
+    assert.match(bad.warnings[0], /unknown mode "merge"/);
+    assert.equal(inst.details, 'Blunt tavern keeper.', 'original instance is not mutated');
+});
+
 test('remapSpeakerIds: ids in <npc> tags, any quoting, case-insensitive; other text untouched', () => {
     const t = 'aldric says <npc id="to_be_allocated">Hi</npc> <npc id=Aldric>Yo</npc> <npc id=\'tom\'>x</npc>';
     assert.equal(remapSpeakerIds(t, { to_be_allocated: 'gandalf', aldric: 'gandalf' }), 'aldric says <npc id="gandalf">Hi</npc> <npc id="gandalf">Yo</npc> <npc id=\'tom\'>x</npc>');

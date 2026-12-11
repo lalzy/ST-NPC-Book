@@ -63,13 +63,13 @@ export const DEFAULT_OUTFIT_RULES = `Clothing:
 
 
 export const DEFAULT_SPEAKER_RULE = `Speaker blocks (mandatory in every reply):
-- Everything a character does or says goes inside <npc id="ID">...</npc>: their actions, the narration about them, and all of their dialogue. Use their exact id from the scene; a new character uses <npc id="to_be_allocated"> until it has one.
+- Everything a character does, says, or thinks goes inside <npc id="ID">...</npc>: their actions, the narration about them, their inner thoughts, and all of their dialogue. Use their exact id from the scene; a new character uses <npc id="to_be_allocated"> until it has one.
 - The tag holds only id="...", nothing else. Never add name, new, posture, traits, outfit or any other attribute to it; that data belongs in the <npcs> block.
 - Open a new block every time the focus moves to another character. Only narration that belongs to no character (setting, weather, time passing) may stand outside a block. Never nest blocks.
-- Write dialogue in plain double quotes, without HTML or font tags.
+- Write dialogue in plain double quotes ("like this") and inner thoughts in backticks (\`like this\`), without HTML or font tags.
 - A reply without speaker blocks is wrong. Example of a correct reply (the ids are examples):
 The fire crackles in the hearth.
-<npc id="ada">Ada sets down the kettle. "You should rest."</npc>
+<npc id="ada">Ada sets down the kettle. \`He looks exhausted.\` "You should rest."</npc>
 <npc id="bram">Bram folds his arms. "He's fine."</npc>`;
 
 

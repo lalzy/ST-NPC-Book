@@ -6,17 +6,46 @@ import { xa } from '../core/utils.js';
 /*
  * Speaker blocks: the LLM wraps each character's part of a reply in <npc id="ID">...</npc>.
  * Through SillyTavern's message formatter each block becomes a card around the rendered Markdown:
- *   <div data-npcb-turn="ID"><div data-npcb-ava></div><div data-npcb-body>…</div></div> The tags are swapped for plain-text markers before Markdown runs (so the content inside is
- * formatted normally), and the markers are turned into the divs afterwards. The stored message keeps the tags.
+ *   <div data-npcb-turn="ID"><div data-npcb-ava></div><div data-npcb-body>…</div></div>
+ * Inline backtick inner thoughts (`like this`) inside speaker blocks become:
+ *   <span data-npcb-thought>like this</span>
+ * Both are swapped for plain-text markers before Markdown runs (so the content inside is formatted normally and
+ * backticks don't turn into inline <code> pills), and the markers are turned into HTML afterwards. The stored message
+ * keeps the original tags and backticks.
  */
 // Extra attributes a model may wrongly add after the id are ignored here (the tracker also strips them from the message).
 const TURN_OPEN_RE = /<npc\s+id\s*=\s*["']?([^"'>\s]+)["']?(?:\s+[\w-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))*\s*>/gi;
 const TURN_CLOSE_RE = /<\/npc\s*>/gi;
 const TURN_PARTIAL_RE = /<\/?n(?:p(?:c(?:\s[^>]*)?)?)?$/i; // half-streamed tag at the very end
+const TURN_CONTENT_RE = /(XNPCBO[0-9a-f]+X)([\s\S]*?)(?=XNPCBCX|XNPCBO[0-9a-f]+X|$)/g;
+const THOUGHT_RE = /(```[\s\S]*?```)|(?<!`)`([^`\r\n]*[^\s`\r\n][^`\r\n]*)`(?!`)/g;
+const THOUGHT_OPEN = 'XNPCBT1X';
+const THOUGHT_CLOSE = 'XNPCBT0X';
 const toHex = (str) => Array.from(new TextEncoder().encode(str), b => b.toString(16).padStart(2, '0')).join('');
 const fromHex = (hex) => new TextDecoder().decode(new Uint8Array(hex.match(/../g).map(x => parseInt(x, 16))));
 const turnDiv = (hex) => `<div data-npcb-turn="${xa(fromHex(hex))}"><div data-npcb-ava></div><div data-npcb-body>`;
 const TURN_END = '</div></div>';
+
+export function formatTurnsBeforeMarkdown(mes) {
+    const marked = mes
+        .replace(TURN_PARTIAL_RE, '')
+        .replace(TURN_OPEN_RE, (_, id) => `\n\nXNPCBO${toHex(id)}X\n\n`)
+        .replace(TURN_CLOSE_RE, '\n\nXNPCBCX\n\n');
+    if (!marked.includes('XNPCBO')) return marked;
+    return marked.replace(TURN_CONTENT_RE, (_, open, body) =>
+        open + body.replace(THOUGHT_RE, (m, fence, thought) => fence ?? `${THOUGHT_OPEN}${thought}${THOUGHT_CLOSE}`));
+}
+
+export function formatTurnsAfterMarkdown(html) {
+    if (!html.includes('XNPCB')) return html;
+    return html
+        .replace(/<p>\s*XNPCBO([0-9a-f]+)X\s*<\/p>/g, (_, h) => turnDiv(h))
+        .replace(/<p>\s*XNPCBCX\s*<\/p>/g, TURN_END)
+        .replace(/XNPCBO([0-9a-f]+)X/g, (_, h) => turnDiv(h))
+        .replace(/XNPCBCX/g, TURN_END)
+        .replace(/XNPCBT1X/g, '<span data-npcb-thought>')
+        .replace(/XNPCBT0X/g, '</span>');
+}
 
 export function registerTurnFormatter() {
     const mf = ctx().messageFormatter;
@@ -26,17 +55,7 @@ export function registerTurnFormatter() {
     }
     mf.addHook((mes, info) => {
         if (info.isUser || info.isReasoning) return mes;
-        return mes
-            .replace(TURN_PARTIAL_RE, '')
-            .replace(TURN_OPEN_RE, (_, id) => `\n\nXNPCBO${toHex(id)}X\n\n`)
-            .replace(TURN_CLOSE_RE, '\n\nXNPCBCX\n\n');
+        return formatTurnsBeforeMarkdown(mes);
     }, { stage: mf.stage.BEFORE_REGEX, order: mf.order.EARLY });
-    mf.addHook((html) => {
-        if (!html.includes('XNPCB')) return html;
-        return html
-            .replace(/<p>\s*XNPCBO([0-9a-f]+)X\s*<\/p>/g, (_, h) => turnDiv(h))
-            .replace(/<p>\s*XNPCBCX\s*<\/p>/g, TURN_END)
-            .replace(/XNPCBO([0-9a-f]+)X/g, (_, h) => turnDiv(h))
-            .replace(/XNPCBCX/g, TURN_END);
-    }, { stage: mf.stage.AFTER_MARKDOWN, order: mf.order.LATE });
+    mf.addHook((html) => formatTurnsAfterMarkdown(html), { stage: mf.stage.AFTER_MARKDOWN, order: mf.order.LATE });
 }

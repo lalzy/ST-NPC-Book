@@ -125,8 +125,12 @@
 .mes_text div[data-npcb-turn] > [data-npcb-body] > :last-child { margin-bottom: 0; }
 #chat.npcb-cards-off .mes_text div[data-npcb-turn] { display: block; margin: 0; padding: 0; background: none; border: 0; }
 #chat.npcb-cards-off .mes_text div[data-npcb-turn] > [data-npcb-ava] { display: none; }
+.mes_text div[data-npcb-turn] [data-npcb-thought],
+.mes_text div[data-npcb-turn] [data-npcb-thought] * { font-style: italic; }
 #chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored q,
-#chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored q * { color: var(--npcb-c) !important; }
+#chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored q *,
+#chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored [data-npcb-thought],
+#chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored [data-npcb-thought] * { color: var(--npcb-c) !important; }
 
 /* portrait tools */
 .npcb-ava { object-position: 50% 22%; }

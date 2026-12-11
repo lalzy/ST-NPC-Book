@@ -63,11 +63,51 @@ const OVERRIDE_FIELDS = {
     posture: ['posture', 'pose', 'position'],
     state: ['state', 'mood'],
     feelings: ['feelings', 'feeling', 'thoughts'],
+    details: ['details', 'detail'],
     clothing: ['clothing', 'clothes', 'outfit', 'wearing', 'wear'],
 };
 
 /**
- * Apply intro-cast overrides ({posture, state, feelings, clothing, or slot keys directly}) to a scene instance.
+ * Apply a details override to an instance's existing details.
+ * - Plain string: replaces details.
+ * - Object: supports { mode: "append" | "prepend" | "replace", text (or value/content/details), separator? },
+ *   as well as shorthands like { append: "..." } / { prepend: "..." }. Omitting mode defaults to replace.
+ */
+function applyDetailsOverride(current, value, warnings) {
+    const base = String(current ?? '').trim();
+    if (value === null || value === undefined || typeof value !== 'object' || Array.isArray(value)) {
+        return String(value ?? '').trim();
+    }
+    const get = (...names) => {
+        for (const [k, val] of Object.entries(value)) {
+            if (names.includes(normalize(k).replace(/[\s-]+/g, '_'))) return val;
+        }
+        return undefined;
+    };
+    const rawMode = get('mode');
+    const rawSep = get('separator', 'sep');
+    const sep = rawSep === undefined ? '\n\n' : String(rawSep);
+    let text = get('text', 'value', 'content', 'details', 'detail');
+    let inferredMode = 'replace';
+    if (text === undefined) {
+        const app = get('append', 'add');
+        const pre = get('prepend');
+        const rep = get('replace', 'overwrite', 'set');
+        if (app !== undefined) { text = app; inferredMode = 'append'; }
+        else if (pre !== undefined) { text = pre; inferredMode = 'prepend'; }
+        else if (rep !== undefined) { text = rep; inferredMode = 'replace'; }
+    }
+    const mode = rawMode !== undefined ? String(rawMode).trim().toLowerCase() : inferredMode;
+    const txt = String(text ?? '').trim();
+    if (mode === 'replace' || mode === 'overwrite' || mode === 'set') return txt;
+    if (mode === 'append' || mode === 'add') return !txt ? base : (base ? `${base}${sep}${txt}` : txt);
+    if (mode === 'prepend') return !txt ? base : (base ? `${txt}${sep}${base}` : txt);
+    warnings.push(`details: unknown mode "${rawMode}" (expected "append", "prepend", or "replace")`);
+    return base;
+}
+
+/**
+ * Apply intro-cast overrides ({posture, state, feelings, details, clothing, or slot keys directly}) to a scene instance.
  * Posture / state use the list value when it matches (case-insensitive), otherwise the text as written.
  * Returns { instance, added (clothing made up for this greeting), warnings }.
  */
@@ -86,6 +126,7 @@ export function applyCastOverrides(inst, overrides, { catalog = [], strict = fal
         if (field === 'posture') out.posture = asEnum(v, postures);
         else if (field === 'state') out.state = asEnum(v, states);
         else if (field === 'feelings') out.feelings = String(v ?? '').trim();
+        else if (field === 'details') out.details = applyDetailsOverride(out.details, v, warnings);
         else if (field === 'clothing') dress(v);
         else if (normalizeSlot(rawK)) dress({ [rawK]: v });
         else warnings.push(`unknown field "${rawK}"`);
