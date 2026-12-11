@@ -127,10 +127,12 @@
 #chat.npcb-cards-off .mes_text div[data-npcb-turn] > [data-npcb-ava] { display: none; }
 .mes_text div[data-npcb-turn] [data-npcb-thought],
 .mes_text div[data-npcb-turn] [data-npcb-thought] * { font-style: italic; }
+.mes_text div[data-npcb-turn]:not(.npcb-colored) [data-npcb-thought],
+#chat.npcb-colors-off .mes_text div[data-npcb-turn] [data-npcb-thought] { opacity: .78; }
 #chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored q,
-#chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored q *,
+#chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored q * { color: var(--npcb-c) !important; }
 #chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored [data-npcb-thought],
-#chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored [data-npcb-thought] * { color: var(--npcb-c) !important; }
+#chat:not(.npcb-colors-off) .mes_text div[data-npcb-turn].npcb-colored [data-npcb-thought] * { color: var(--npcb-c) !important; color: color-mix(in srgb, var(--npcb-c) 72%, #000) !important; }
 
 /* portrait tools */
 .npcb-ava { object-position: 50% 22%; }
