@@ -45,7 +45,7 @@ export function openInstanceEditor(id, anchor) {
             <div><b>${esc(name)}</b><br><small class="npcb-dim">${esc(id)}</small></div>
             ${heads.length ? `<div class="npcb-inst-head-ext">${heads.join('')}</div>` : ''}
         </div>
-        <div class="npcb-tabs">${st.firstHeads}<div class="npcb-tab active" data-tab="state">State</div><div class="npcb-tab" data-tab="outfit">Outfit</div>${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: chatTabOf(x).label || x.cardTab.label || x.id, icon: chatTabOf(x).icon || x.cardTab.icon, iconOnly: !!(chatTabOf(x).iconOnly ?? x.cardTab.iconOnly) })).join('')}${st.heads}</div>
+        <div class="npcb-tabs">${st.firstHeads}<div class="npcb-tab active" data-tab="state">State</div>${tabHeadHtml('outfit', { label: 'Outfit', icon: 'fa-shirt', iconOnly: true })}${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: chatTabOf(x).label || x.cardTab.label || x.id, icon: chatTabOf(x).icon || x.cardTab.icon, iconOnly: !!(chatTabOf(x).iconOnly ?? x.cardTab.iconOnly) })).join('')}${st.heads}</div>
         <div class="npcb-tabpane" data-pane="state">
         ${lockedStateHtml(lockedTraits(inst, 'instance', inst.ext, { forState: true }))}
         <label>Current posture<select class="text_pole npcb-i-posture">${selectOptions(s.postures, inst.posture)}</select></label>

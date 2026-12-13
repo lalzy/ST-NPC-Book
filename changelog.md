@@ -3,6 +3,8 @@
 - Added ability to append to details in opening message (in-case character has different back stories etc depending on the greeting)
 - Added ST card importing
 - API changes
+- Split state/outfit for user, and made outfit into an icon.
+- Changed identity states for user to be in a card (instance) like it is for NPC.
 
 # 0.9.4
 - Fixing dead paths, UTs etc.

@@ -12,7 +12,7 @@ import { currentUser, personaData, personaIdentity, personaKey } from '../../sce
 import { identityInputsHtml, readIdentityInputs } from './identityInputs.js';
 import { writeCurrentScene } from '../../scene/roster.js';
 import { avatarHtml } from '../avatar.js';
-import { bindTabs } from '../tabs.js';
+import { bindTabs, tabHeadHtml } from '../tabs.js';
 import { mountPaperdoll } from '../wardrobe/paperdoll.js';
 
 /**
@@ -39,7 +39,7 @@ export async function openPersonaCharacter(tab = 'outfit', { scope = 'persona' }
     const box = $(`<div class="npcb-persona-char">
         <div class="npcb-inst-head">${ava}<div><b>${esc(c.name1)}</b><br><small class="npcb-dim">${sub}</small></div></div>
         <div class="npcb-tabs">
-            ${inChat ? '' : `<div class="npcb-tab ${tab === 'identity' ? 'active' : ''}" data-tab="identity">Identity</div><div class="npcb-tab ${tab === 'outfit' ? 'active' : ''}" data-tab="outfit">Starting outfit</div>`}
+            ${inChat ? '' : `<div class="npcb-tab ${tab === 'identity' ? 'active' : ''}" data-tab="identity">Identity</div>${tabHeadHtml('outfit', { label: 'Starting outfit', icon: 'fa-shirt', iconOnly: true, active: tab === 'outfit' })}`}
             ${extTabs.map(x => `<div class="npcb-tab ${tab === `ext:${x.id}` ? 'active' : ''}" data-tab="ext:${esc(x.id)}">${esc(x.personaSheet.label || x.id)}</div>`).join('')}
         </div>
         ${inChat ? '' : `<div class="npcb-tabpane" data-pane="identity" ${tab === 'identity' ? '' : 'style="display:none"'}>
