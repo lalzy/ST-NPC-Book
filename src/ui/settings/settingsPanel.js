@@ -1,6 +1,6 @@
 // Extension settings panel (settings.html) bindings.
 
-import { DEFAULT_ASSIST_CARD_PROMPT, DEFAULT_INSTRUCTIONS, DEFAULT_OUTFIT_RULES, DEFAULT_PORTRAIT_LLM_PROMPT, DEFAULT_SPEAKER_REMINDER, DEFAULT_SPEAKER_RULE, EXT_FOLDER } from '../../constants.js';
+import { DEFAULT_ASSIST_CARD_PROMPT, DEFAULT_INSTRUCTIONS, DEFAULT_OUTFIT_RULES, DEFAULT_PORTRAIT_LLM_PROMPT, DEFAULT_SPEAKER_REMINDER, DEFAULT_SPEAKER_RULE, DEFAULT_ST_IMPORT_PROMPT, EXT_FOLDER } from '../../constants.js';
 import { ctx } from '../../core/context.js';
 import { save, settings } from '../../core/settings.js';
 import { esc } from '../../core/utils.js';
@@ -104,6 +104,7 @@ const PROMPT_EDITORS = {
     speakerReminder: { title: 'Speaker reminder', def: DEFAULT_SPEAKER_REMINDER, hint: 'Sent right before every reply (in chat, depth 0). [[IDS]] = ids of the characters in the scene. Empty = off.' },
     portraitLlmPrompt: { title: 'Portrait LLM instruction', def: DEFAULT_PORTRAIT_LLM_PROMPT, hint: 'Placeholders: {{name}}/{{char}} {{traits}} {{details}} {{outfit}} {{posture}} {{state}}. The NPC\'s data and the latest story messages are sent along with it.' },
     assistCardPrompt: { title: 'Card assist prompt', def: DEFAULT_ASSIST_CARD_PROMPT, hint: 'System prompt for ✨ Assist on the Card tab.' },
+    stImportPrompt: { title: 'ST card import prompt', def: DEFAULT_ST_IMPORT_PROMPT, hint: 'Prompt used when importing a SillyTavern character card with the LLM. Placeholders: [[TRAIT_KEYS]] [[SLOTS]] [[CONDITIONS]] [[JSON_SHAPE]] [[CARD]].' },
 };
 
 async function openPromptEditor(key) {

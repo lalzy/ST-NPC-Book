@@ -10,6 +10,7 @@ import { askFolderName, moveNpcToFolder, openFolderMenu } from './folderMenu.js'
 import { exportLibrary, importLibrary } from './importExport.js';
 import { renderLibraryList } from './libraryList.js';
 import { libState } from './state.js';
+import { openStCardImporter } from './stImport.js';
 
 export function ensureTopButton() {
     if ($('#npcb_topbar').length) return;
@@ -29,6 +30,7 @@ export function ensureLibraryModal() {
           <b><i class="fa-solid fa-users-viewfinder"></i> NPC Book</b>
           <span class="npcb-spacer"></span>
           <span class="npcb-ext-modal-btns"></span>
+          <div class="menu_button npcb-lib-import-st" title="Import from SillyTavern character card"><i class="fa-solid fa-address-card"></i></div>
           <div class="menu_button npcb-lib-import" title="Import JSON"><i class="fa-solid fa-file-import"></i></div>
           <div class="menu_button npcb-lib-export" title="Export all NPCs as JSON"><i class="fa-solid fa-file-export"></i></div>
           <div class="menu_button npcb-lib-close" title="Close"><i class="fa-solid fa-xmark"></i></div>
@@ -86,6 +88,7 @@ export function ensureLibraryModal() {
     modal.on('input', '.npcb-lib-search', renderLibraryList);
     modal.on('click', '.npcb-lib-item', (e) => selectTemplate($(e.currentTarget).data('id')));
     modal.on('click', '.npcb-lib-export', exportLibrary);
+    modal.on('click', '.npcb-lib-import-st', openStCardImporter);
     modal.on('click', '.npcb-lib-import', () => modal.find('.npcb-lib-import-file').trigger('click'));
     modal.on('change', '.npcb-lib-import-file', importLibrary);
     // Sister extensions' buttons in this header (def.modalButton), e.g. a Bestiary.

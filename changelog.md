@@ -1,6 +1,8 @@
 #0.9.5
 - Added inner-thoughts - using `
 - Added ability to append to details in opening message (in-case character has different back stories etc depending on the greeting)
+- Added ST card importing
+- API changes
 
 # 0.9.4
 - Fixing dead paths, UTs etc.

@@ -81,6 +81,31 @@ export const DEFAULT_ASSIST_CARD_PROMPT = `You help write character cards for NP
 - Be concrete and specific; avoid clichés and purple prose.
 - Answer with one JSON object and nothing else.`;
 
+export const DEFAULT_ST_IMPORT_PROMPT = `Convert the SillyTavern character card below into one NPC Book JSON object.
+
+RULES:
+1. Dedicated fields — EXTRACT AND INFER actively:
+   - "name": character's display name.
+   - "traits": fill EVERY Identity key ([[TRAIT_KEYS]]). Use both explicit facts AND clear implications from pronouns, appearance, dialogue, or role (e.g. "she/her" or "sundress" -> gender: "female"; "guardian of the forest" -> role: "forest guardian"; magical/ethereal being -> race: "forest spirit", or "human" if nothing non-human is implied). Only leave "" when there is truly zero clue.
+   - Profile fields: "height", "pronouns", "sexuality", "sexual_experience". Infer pronouns from how the card refers to them (e.g. "she/her"), height from stature cues if present, and leave "" only when genuinely unstated/unimplied.
+   - "description": one short summary sentence for the user's library list only (never sent to the LLM in chat).
+2. "outfit": extract every worn clothing item, footwear, armor, or accessory into [{"name": "...", "slots": ["..."]}].
+   - Valid slot keys: [[SLOTS]].
+   - Single-piece garments covering torso + legs (dress, sundress, gown, robe, jumpsuit) use ["upper_outer", "lower_outer"].
+   - "piercings" and "other" stack multiple items; all other slots hold one item.
+   - Optional "condition" ([[CONDITIONS]]) and optional "note". Return [] if no clothing is mentioned.
+3. "dialogue": extract up to 5 short, representative spoken lines from example dialogue (or [] if none) as {"kind": "always" | "mood" | "situation", "value": "", "text": "..."}.
+4. "details" — PRESERVE STRUCTURE & ALL DETAILS, STRIP ONLY MOVED FIELDS:
+   - Do NOT summarize or rewrite into flowery prose. Keep the source card's concise/structured style (tags, lists, key-value lines, or short factual bullets) wherever possible.
+   - Keep EVERY personality trait, physical feature (hair, eyes, skin, build, etc.), ability, quirk, speech style, and character fact — including concrete details revealed inside example dialogue.
+   - STRIP OUT ONLY what was moved to dedicated fields: the character's name header, Identity keys ([[TRAIT_KEYS]]), Profile fields (height, pronouns, sexuality, sexual experience), clothing/outfit items (e.g. remove "black sundress" from body tags while keeping hair/eyes/skin), raw <START>/{{user}}/{{char}} dialogue blocks, and plot-only Scenario/Genre/Tags headers.
+
+SOURCE SILLYTAVERN CARD:
+[[CARD]]
+
+Answer with ONLY one valid JSON object matching this shape (no markdown commentary):
+[[JSON_SHAPE]]`;
+
 
 export const DEFAULT_PORTRAIT_LLM_PROMPT = `Describe {{name}}'s portrait for an image generator. Use the template below.
 
@@ -160,6 +185,7 @@ export const DEFAULTS = {
     autoFolder: '',
     maxNewPerReply: 2,
     assistCardPrompt: DEFAULT_ASSIST_CARD_PROMPT,
+    stImportPrompt: DEFAULT_ST_IMPORT_PROMPT,
     outfitRules: DEFAULT_OUTFIT_RULES,
     conditions: ['Worn', 'Loosened', 'Disheveled', 'Wet', 'Dirty', 'Bloody', 'Torn'],
     personas: {},

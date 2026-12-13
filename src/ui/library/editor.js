@@ -31,17 +31,19 @@ import { openLibrary } from './modal.js';
 import { openPortraitMenu, openServerImagePicker } from './portraitPicker.js';
 import { libState } from './state.js';
 
-export function selectTemplate(id, isNew = false, tab = 'card') {
+export function selectTemplate(id, isNew = false, tab = 'card', draft = null) {
     // a new NPC by hand: an extension may forbid it for now (API 23, newNpcBlocked)
     if (isNew) { const why = newNpcBlock(); if (why) { toastr.warning(why, 'NPC Book'); isNew = false; id = null; } }
     resetAssistFor(isNew ? '__new__' : id);
     libState.isNew = isNew;
     libState.selected = isNew ? null : id;
-    libState.draftPortrait = null;
+    libState.draftPortrait = isNew && draft?.portrait ? draft.portrait : null;
     libState.draftOutfit = [];
     renderLibraryList();
     const ed = $('#npcb_library .npcb-lib-editor');
-    const t = isNew ? { id: '', name: '', portrait: '', description: '', details: '', traits: {}, color: pickColor(), folder: libState.newFolder } : lib()[id];
+    const t = isNew
+        ? { id: '', name: '', portrait: '', description: '', details: '', traits: {}, color: pickColor(), folder: libState.newFolder, ...(draft || {}) }
+        : lib()[id];
     if (!t) { ed.html('<div class="npcb-empty">Select or create an NPC.</div>'); return; }
     const s = settings();
     const present = hasChat() && !isNew && currentRoster().some(i => i.id === t.id);
