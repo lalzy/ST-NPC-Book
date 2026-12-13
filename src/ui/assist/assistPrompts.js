@@ -1,9 +1,13 @@
 // LLM assist: prompt building and answer parsing for card fields.
 
+import { allTemplates } from '../../core/libraries.js';
 import { settings } from '../../core/settings.js';
 import { parseLenientJson } from '../../logic/json.js';
+import { pickRandomName } from '../../logic/namePool.js';
+import { renameInText } from '../../logic/rename.js';
 import { normColor, normalize } from '../../logic/text.js';
 import { recentStory } from '../../scene/story.js';
+import { libState } from '../library/state.js';
 import { ASSIST_FIELDS, assist, readCardEditor } from './assistState.js';
 
 export function assistJson(text) {
@@ -22,14 +26,17 @@ function cardContextLines(cur) {
     return out;
 }
 
+const useAssistNamePool = (s, fields) => !!libState.isNew && !!s.useNamePool && fields.has('name') && ((s.boyNames?.length > 0) || (s.girlNames?.length > 0));
+
 export function buildCardAssist(refine) {
     const s = settings();
     const c = assist.card;
     const fields = ASSIST_FIELDS.filter(f => c.fields.has(f.key));
     if (!fields.length) throw new Error('pick at least one field');
     const keys = s.traitKeys.length ? s.traitKeys : ['race', 'age', 'gender', 'role'];
+    const poolActive = useAssistNamePool(s, c.fields);
     const shape = {};
-    for (const f of fields) shape[f.key] = f.key === 'identity' ? Object.fromEntries(keys.map(k => [k, '...'])) : '...';
+    for (const f of fields) shape[f.key] = f.key === 'identity' ? Object.fromEntries(keys.map(k => [k, '...'])) : (f.key === 'name' && poolActive ? 'to_be_allocated' : '...');
     const lines = [];
     if (c.useCard) {
         const ctxLines = cardContextLines(readCardEditor());
@@ -38,7 +45,7 @@ export function buildCardAssist(refine) {
     if (c.useChat) lines.push('RECENT CHAT', recentStory(6, 4000) || '(none)', '');
     if (refine) lines.push('YOUR PREVIOUS ANSWER', JSON.stringify(c.result), '', 'CHANGE REQUEST', c.prompt.trim());
     else lines.push('REQUEST', c.prompt.trim() || '(no extra wishes: make it fit the card)');
-    lines.push('', 'Write these fields:', ...fields.map(f => `- ${f.key}: ${f.hint}${f.key === 'identity' ? ` (${keys.join(', ')})` : ''}`));
+    lines.push('', 'Write these fields:', ...fields.map(f => `- ${f.key}: ${f.key === 'name' && poolActive ? 'write "to_be_allocated" (also use "to_be_allocated" wherever the character is named in description/details; a random gender-matched name will be filled in automatically)' : f.hint}${f.key === 'identity' ? ` (${keys.join(', ')})` : ''}`));
     lines.push('', 'Answer with exactly this JSON shape:', JSON.stringify(shape, null, 2));
     return { systemPrompt: s.assistCardPrompt, prompt: lines.join('\n') };
 }
@@ -64,6 +71,22 @@ export function readCardAnswer(json) {
         v = String(v).trim();
         if (f.key === 'color') { v = normColor(v); if (!v) continue; }
         res[f.key] = v;
+    }
+    const s = settings();
+    if (useAssistNamePool(s, c.fields)) {
+        const cur = readCardEditor();
+        const gender = res.identity?.gender || res.identity?.sex || cur.identity?.gender || cur.identity?.sex || '';
+        const pronouns = res.pronouns || cur.pronouns || '';
+        const usedNames = Object.values(allTemplates()).map(x => x?.name).filter(Boolean);
+        const picked = pickRandomName({ gender, pronouns, boyNames: s.boyNames, girlNames: s.girlNames, usedNames });
+        if (picked) {
+            const oldName = res.name || 'to_be_allocated';
+            res.name = picked;
+            if (oldName && normalize(oldName) !== normalize(picked)) {
+                if (res.description) res.description = renameInText(res.description, oldName, picked);
+                if (res.details) res.details = renameInText(res.details, oldName, picked);
+            }
+        }
     }
     if (!Object.keys(res).length) throw new Error('the answer did not contain any of the requested fields');
     c.result = res;

@@ -10,6 +10,8 @@ import { settings } from '../core/settings.js';
 import { clone } from '../core/utils.js';
 import { castTypeOf } from '../logic/cast.js';
 import { activeInstances, addTemporary, attachInstance, cloneScene, instanceFromTemplate, toScene } from '../logic/instances.js';
+import { isTempName, pickRandomName } from '../logic/namePool.js';
+import { renameInText } from '../logic/rename.js';
 import { uniqueId } from '../logic/text.js';
 import { resolveRef } from '../logic/matching.js';
 import { renderRoster } from '../ui/roster/rosterBar.js';
@@ -139,8 +141,29 @@ export function addToScene(id, { another = false } = {}) {
  */
 export function addTemporaryToScene(def, { active = true, type = null } = {}) {
     if (!hasChat()) return null;
+    const s = settings();
     const scene = cloneScene(currentScene());
-    const made = addTemporary(scene, def, { ...instanceOpts(), isTaken: idTaken, active, cast: castTypeOf(type), traitKeys: settings().traitKeys });
+    let nextDef = def;
+    if (s.useNamePool && def && typeof def === 'object' && (!String(def.name ?? '').trim() || isTempName(def.name))) {
+        const usedNames = [
+            ...Object.values(allTemplates()).map(x => x?.name),
+            ...Object.values(scene.instances || {}).map(x => x?.name),
+        ].filter(Boolean);
+        const picked = pickRandomName({
+            gender: def.traits?.gender || def.traits?.sex || def.gender || '',
+            pronouns: def.pronouns || '',
+            boyNames: s.boyNames,
+            girlNames: s.girlNames,
+            usedNames,
+        });
+        if (picked) {
+            const oldName = String(def.name ?? '').trim();
+            nextDef = { ...def, name: picked };
+            if (oldName && nextDef.description) nextDef.description = renameInText(nextDef.description, oldName, picked);
+            if (oldName && nextDef.details) nextDef.details = renameInText(nextDef.details, oldName, picked);
+        }
+    }
+    const made = addTemporary(scene, nextDef, { ...instanceOpts(), isTaken: idTaken, active, cast: castTypeOf(type), traitKeys: s.traitKeys });
     if (!made) return null;
     writeCurrentScene(scene);
     return made.instance.id;

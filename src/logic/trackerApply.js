@@ -3,8 +3,10 @@
 
 import { attachInstance, cloneScene, instanceFromTemplate, unusedTemplates } from './instances.js';
 import { identityCandidates, resolveEntry } from './matching.js';
+import { isTempName } from './namePool.js';
 import { applyOutfitChange, normOutfitChange, resolveOutfit } from './outfit.js';
 import { PROFILE_TRAIT_KEYS, profileFromEntry } from './profile.js';
+import { renameInText } from './rename.js';
 import { cleanId, normalize, uniqueId } from './text.js';
 import { closestEnum } from './enumMatch.js';
 
@@ -62,7 +64,7 @@ function anotherOf(scene, id, lib, opts) {
     return nid;
 }
 
-export function applyTracker(list, prevScene, { library, threshold, numericTolerance, postures, states, conditions = ['Worn'], autoCreate = true, traitKeys = [], excludeNames = [], maxNew = 0, prepareNew = null, onEntry = null, catalogFor = null, onCreate = null, choices = [], repeatable = null }) {
+export function applyTracker(list, prevScene, { library, threshold, numericTolerance, postures, states, conditions = ['Worn'], autoCreate = true, traitKeys = [], excludeNames = [], maxNew = 0, prepareNew = null, onEntry = null, catalogFor = null, onCreate = null, choices = [], repeatable = null, pickName = null }) {
     const scene = cloneScene(prevScene);
     const lib = { ...(library || {}) };
     const opts = { postures, states, conditions, onCreate };
@@ -71,6 +73,7 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
     const skipped = [];
     const log = [];
     const ids = [];
+    const renames = [];
     const excluded = new Set(excludeNames.map(normalize).filter(Boolean));
 
     const items = Array.isArray(list) ? list : [];
@@ -80,16 +83,17 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
         const entry = { ...raw, id: cleanId(raw.id) };
         if (isTempId(entry.id)) entry.id = '';
         const nm = String(entry.name ?? '').trim();
+        const tempName = isTempName(nm);
         if (!nm && !entry.id) continue;
-        if (nm && excluded.has(normalize(nm))) continue;
+        if (nm && !tempName && excluded.has(normalize(nm))) continue;
         const choice = choices[i] || null;
 
         // The user's pick wins. Otherwise: 1) the chat's own instances, 2) templates not instanced in this chat yet.
         let id = null, reason = '', score = null;
         if (choice?.link && (scene.instances[choice.link] || lib[choice.link])) { id = choice.link; reason = 'user-picked'; }
         else if (choice?.create) reason = 'user-create-new';
-        else ({ id, reason, score } = resolveEntry(entry, { library: scene.instances, presentIds: scene.active, threshold, numericTolerance }));
-        if (!id && !choice) {
+        else if (!tempName || entry.id) ({ id, reason, score } = resolveEntry(entry, { library: scene.instances, presentIds: scene.active, threshold, numericTolerance }));
+        if (!id && !choice && (!tempName || entry.id)) {
             const t = resolveEntry(entry, { library: unusedTemplates(scene, lib), presentIds: [], threshold, numericTolerance });
             if (t.id) ({ id, score } = t), reason = `template:${t.reason}`;
         }
@@ -122,10 +126,10 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
             continue;
         }
         let isNew = false;
+        let renamedTo = '';
         if (!id) {
             if (!autoCreate && !choice?.create) { log.push({ name: nm, action: 'skipped', reason }); continue; }
             if (maxNew > 0 && created.length >= maxNew && !choice?.create) { skipped.push(nm || entry.id); log.push({ name: nm, action: 'skipped-limit' }); continue; }
-            const newId = uniqueId(entry.id || nm, x => !!lib[x] || !!scene.instances[x]);
             const traits = {};
             for (const k of traitKeys) traits[k] = '';
             for (const [k, v] of Object.entries(entry.traits || {})) {
@@ -133,16 +137,28 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
                 if (PROFILE_TRAIT_KEYS.has(key)) continue; // stored as card fields, not identity traits
                 traits[key] = String(v ?? '');
             }
+            const profile = profileFromEntry(entry);
+            const picked = typeof pickName === 'function' ? String(pickName(entry, { traits, profile, index: i }) ?? '').trim() : '';
+            const finalName = picked || nm;
+            const newId = uniqueId(picked ? picked : (entry.id || finalName), x => !!lib[x] || !!scene.instances[x]);
             // What they wear now: any clothing (a sister extension may have rewritten the entry to match its catalog).
             const initial = applyOutfitChange([], normOutfitChange(entry), { conditions }).outfit;
+            let description = String(entry.description ?? '').trim();
+            let details = String(entry.details ?? entry.description ?? '').trim();
+            if (picked && nm && normalize(nm) !== normalize(picked)) {
+                renamedTo = picked;
+                renames.push([nm, picked]);
+                if (description) description = renameInText(description, nm, picked);
+                if (details) details = renameInText(details, nm, picked);
+            }
             const t = {
                 id: newId,
-                name: nm || titleFromId(newId),
+                name: finalName || titleFromId(newId),
                 portrait: '',
-                description: String(entry.description ?? '').trim(),
-                details: String(entry.details ?? entry.description ?? '').trim(),
+                description,
+                details,
                 traits,
-                ...profileFromEntry(entry),
+                ...profile,
                 outfit: initial,
                 ...(normOutfitChange(entry) ? { dressed: true } : {}),
                 auto: true,
@@ -173,10 +189,13 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
         inst.posture = closestEnum(entry.posture, postures, inst.posture);
         inst.state = closestEnum(entry.state, states, inst.state);
         const feelings = entry.feelings ?? entry.thoughts;
-        if (feelings !== undefined && feelings !== null && String(feelings).trim()) inst.feelings = String(feelings).trim();
+        if (feelings !== undefined && feelings !== null && String(feelings).trim()) {
+            const f = String(feelings).trim();
+            inst.feelings = renamedTo && nm ? renameInText(f, nm, renamedTo) : f;
+        }
         if (typeof onEntry === 'function') onEntry(inst, entry, { isNew }, scene);
     }
-    return { scene, created, createdEntries, skipped, log, ids };
+    return { scene, created, createdEntries, skipped, log, ids, renames };
 }
 
 /**
@@ -200,7 +219,8 @@ export function findLookups(list, prevScene, { library, threshold, numericTolera
         const entry = { ...raw, id: cleanId(raw.id) };
         if (isTempId(entry.id)) entry.id = '';
         const nm = String(entry.name ?? '').trim();
-        if (!nm || excluded.has(normalize(nm))) continue;
+        const tempName = isTempName(nm);
+        if (!nm || (!tempName && excluded.has(normalize(nm)))) continue;
         const isNew = entry.new === true || String(entry.new).toLowerCase() === 'true';
         if (!isNew) {
             const hit = resolveEntry(entry, { library: scene.instances, presentIds: scene.active, threshold, numericTolerance });
@@ -212,7 +232,7 @@ export function findLookups(list, prevScene, { library, threshold, numericTolera
             if (hit.id && scene.active.includes(hit.id) && repeatable(scene.instances[hit.id])) continue;
         }
         // A name the story already used (e.g. the user wrote it) is that person: only name matches, no role-only stand-ins.
-        const specified = typeof isSpecified === 'function' && !!isSpecified(nm);
+        const specified = !tempName && typeof isSpecified === 'function' && !!isSpecified(nm);
         // An extension library that claims the entry may match it its own way (e.g. enemies by what they are).
         const own = typeof matcherFor === 'function' ? matcherFor(raw) : null;
         const keep = (list) => (specified && !own ? list.filter(c => c.name >= minScore) : list);

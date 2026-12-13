@@ -5,6 +5,7 @@
 - API changes
 - Split state/outfit for user, and made outfit into an icon.
 - Changed identity states for user to be in a card (instance) like it is for NPC.
+- Changed name generation (to not use LLM)
 
 # 0.9.4
 - Fixing dead paths, UTs etc.

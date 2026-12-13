@@ -20,6 +20,7 @@ To prevent LLM Hallucination drift (User is standing, hair swaying in the wind, 
 - Export/import of characters
 - LLM assisted Generation of character fields (if desired).
 - Extendable: See [Sister extensions](#existing-sister-extensions) below for some that's been made.
+- Name generation picked from an imported .csv
 
 ## Install
 In SillyTavern, open **Extensions** (the stacked-cubes icon) → **Install extension**, paste this link and install:
@@ -73,6 +74,9 @@ Anyone in the scene gets their full definition sent. Anyone out of the scene (ma
 When the LLM decides it want a new character introduced, you will get a pop-up of best-fit NPCs that you already have in your books and can pick one (it will retroactively change the response to fit the NPC you picked), or use the one the LLM decided to generate (it will then become a new NPC in your NPC Library, and a support character in this chat).
 
 ![Image of NPC popup](https://github.com/lalzy/ST-NPC-Book/raw/main/image6.png)
+
+## Name generation
+An optional better name generator that can be turned on. Settings -> NPC Book -> Matching & new NPCs. Looking down under Identity Keys you'll see a checkbox to enable it. if enabled it'll use the boys and girls listing below. It's intended for use with [dxdc's](https://github.com/dxdc/babynames/tree/main/data)'s boys.csv & girls.csv name data, so download those, and then import/upload them into the settings. This will give a true procedural name-generation (preventing over-used like Mira and Aldric).
 
 ## Starting cast
 You can define the starting cast of characters and their states by adding a json anywhere in the message like this:

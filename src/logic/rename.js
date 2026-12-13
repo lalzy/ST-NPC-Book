@@ -1,6 +1,8 @@
 // NPC Book — pure logic (no DOM / no SillyTavern imports). Testable in Node.
 // Rewrites a reply after the tracker decided who its characters are: speaker-block ids and character names.
 
+import { isTempName } from './namePool.js';
+
 function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
 /** A display name without stray punctuation ("Gandalf the gray!" → "Gandalf the gray"). */
@@ -8,10 +10,10 @@ function cleanName(s) { return String(s ?? '').trim().replace(/^[^\p{L}\p{N}]+|[
 
 function firstWord(s) { return cleanName(s).split(/\s+/)[0] || ''; }
 
-/** Replace every whole-word `from` (case-sensitive, so ids in tags and other words stay as they are). */
-function replaceWord(text, from, to) {
+/** Replace every whole-word `from` (case-sensitive by default; case-insensitive when `ci` is true, e.g. temp placeholders). */
+function replaceWord(text, from, to, ci = false) {
     if (!from || from === to) return text;
-    return text.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escRe(from)}(?![\\p{L}\\p{N}_])`, 'gu'), to);
+    return text.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escRe(from)}(?![\\p{L}\\p{N}_])`, ci ? 'giu' : 'gu'), to);
 }
 
 /**
@@ -34,10 +36,11 @@ export function remapSpeakerIds(text, idMap) {
 export function renameInText(text, fromName, toName) {
     const from = cleanName(fromName), to = cleanName(toName);
     if (!from || !to || from.toLowerCase() === to.toLowerCase()) return String(text ?? '');
+    const ci = isTempName(from);
     let out = String(text ?? '');
-    if (from.includes(' ')) out = replaceWord(out, from, to);
+    if (from.includes(' ')) out = replaceWord(out, from, to, ci);
     const f1 = firstWord(from), t1 = firstWord(to);
-    if (f1 && t1 && f1.toLowerCase() !== t1.toLowerCase()) out = replaceWord(out, f1, from.includes(' ') ? t1 : (to.includes(' ') ? t1 : to));
+    if (f1 && t1 && f1.toLowerCase() !== t1.toLowerCase()) out = replaceWord(out, f1, from.includes(' ') ? t1 : (to.includes(' ') ? t1 : to), ci);
     return out;
 }
 

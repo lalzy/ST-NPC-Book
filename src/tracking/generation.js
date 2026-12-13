@@ -15,6 +15,7 @@ import { resolveRef } from '../logic/matching.js';
 import { applyOutfitChange, normOutfitChange, resolveOutfit } from '../logic/outfit.js';
 import { cleanId, normalize, slugify } from '../logic/text.js';
 import { closestEnum } from '../logic/enumMatch.js';
+import { isTempName, pickRandomName } from '../logic/namePool.js';
 import { nameMentioned, remapSpeakerIds, renameInText, sanitizeSpeakerTags } from '../logic/rename.js';
 import { applyTracker, findLookups, isTempId } from '../logic/trackerApply.js';
 import { extractTracker } from '../logic/trackerParse.js';
@@ -33,7 +34,7 @@ let processing = false;
  * (this chat's NPCs first, then library cards this chat has not used) and let the user pick one or "Create new".
  * Returns choices aligned with `list`, for applyTracker.
  */
-async function askMatches(list, scene, excludeNames, beforeAsk, earlierTexts) {
+async function askMatches(list, scene, excludeNames, beforeAsk, earlierTexts, prePicked = null) {
     const s = settings();
     const { lookups } = findLookups(list, scene, {
         isSpecified: (name) => nameMentioned(name, earlierTexts),
@@ -56,7 +57,21 @@ async function askMatches(list, scene, excludeNames, beforeAsk, earlierTexts) {
     for (let k = 0; k < lookups.length; k++) {
         const lk = lookups[k];
         const pool = lk.source === 'instance' ? sc.instances : allTemplates();
-        try { choices[lk.index] = await pickMatch(lk, pool, { step: k + 1, steps: lookups.length }); } catch (e) {
+        const picked = prePicked?.get(lk.index);
+        let displayLk = lk;
+        if (picked && lk.entry) {
+            const orig = String(lk.entry.name ?? '').trim();
+            displayLk = {
+                ...lk,
+                entry: {
+                    ...lk.entry,
+                    name: picked,
+                    ...(orig && lk.entry.description ? { description: renameInText(lk.entry.description, orig, picked) } : {}),
+                    ...(orig && lk.entry.details ? { details: renameInText(lk.entry.details, orig, picked) } : {}),
+                },
+            };
+        }
+        try { choices[lk.index] = await pickMatch(displayLk, pool, { step: k + 1, steps: lookups.length }); } catch (e) {
             console.error('[NPC Book] match popup failed', e);
             choices[lk.index] = { create: true };
         }
@@ -68,9 +83,9 @@ async function askMatches(list, scene, excludeNames, beforeAsk, earlierTexts) {
  * Make the reply match who its characters turned out to be: speaker blocks with a temporary or made-up id get the
  * real id, and a character the user matched to someone else is renamed in the text (unless the story named them before).
  */
-function rewriteReply(text, list, ids, choices, lookups, scene) {
+function rewriteReply(text, list, ids, choices, lookups, scene, extraRenames = []) {
     const idMap = {};
-    const renames = [];
+    const renames = [...(extraRenames || [])];
     const sc = toScene(scene);
     for (let i = 0; i < list.length; i++) {
         const e = list[i];
@@ -251,7 +266,38 @@ export async function processLastMessage() {
                 const npcEntries = entries.filter(e => !isUserEntry(e));
                 // The reply is shown without its <npcs> block while the user decides.
                 const earlier = chat.slice(0, idx).map(m => m?.mes);
-                const { choices, lookups } = await askMatches(npcEntries, post, excludeNames, () => c.updateMessageBlock(idx, msg), earlier);
+                const hasNamePool = !!s.useNamePool && ((s.boyNames?.length > 0) || (s.girlNames?.length > 0));
+                const usedNames = [
+                    ...Object.values(allTemplates()).map(x => x?.name),
+                    ...Object.values(post.instances || {}).map(x => x?.name),
+                ].filter(Boolean);
+                const prePicked = new Map();
+                if (hasNamePool) {
+                    const pickFor = (entry, traits, profile) => {
+                        const rawName = String(entry?.name ?? '').trim();
+                        if (rawName && !isTempName(rawName) && nameMentioned(rawName, earlier)) return '';
+                        const picked = pickRandomName({
+                            gender: traits?.gender || traits?.sex || entry?.traits?.gender || entry?.traits?.sex || entry?.gender || '',
+                            pronouns: profile?.pronouns || entry?.pronouns || '',
+                            boyNames: s.boyNames,
+                            girlNames: s.girlNames,
+                            usedNames,
+                        });
+                        if (picked) usedNames.push(picked);
+                        return picked;
+                    };
+                    for (let i = 0; i < npcEntries.length; i++) {
+                        const e = npcEntries[i];
+                        if (!e || typeof e !== 'object') continue;
+                        const id = cleanId(e.id);
+                        const nm = String(e.name ?? '').trim();
+                        const looksNew = isTempId(id) || isTempName(nm) || e.new === true || String(e.new).toLowerCase() === 'true';
+                        if (!looksNew) continue;
+                        const picked = pickFor(e, e.traits, null);
+                        if (picked) prePicked.set(i, picked);
+                    }
+                }
+                const { choices, lookups } = await askMatches(npcEntries, post, excludeNames, () => c.updateMessageBlock(idx, msg), earlier, prePicked);
                 if ((ctx().chat || [])[idx] !== msg) return; // the chat changed while the popup was open
                 // The block lists changes, so apply it to the scene as it stood before this text was written.
                 // New characters an extension library claims (e.g. enemies for a Bestiary) are stored there, not in the NPC Library.
@@ -271,6 +317,20 @@ export async function processLastMessage() {
                     maxNew: Number(s.maxNewPerReply) || 0,
                     traitKeys: s.traitKeys,
                     excludeNames,
+                    pickName: hasNamePool ? (entry, { traits, profile, index }) => {
+                        if (prePicked.has(index)) return prePicked.get(index);
+                        const rawName = String(entry?.name ?? '').trim();
+                        if (rawName && !isTempName(rawName) && nameMentioned(rawName, earlier)) return '';
+                        const picked = pickRandomName({
+                            gender: traits?.gender || traits?.sex || entry?.gender || '',
+                            pronouns: profile?.pronouns || entry?.pronouns || '',
+                            boyNames: s.boyNames,
+                            girlNames: s.girlNames,
+                            usedNames,
+                        });
+                        if (picked) usedNames.push(picked);
+                        return picked;
+                    } : null,
                     // A new NPC's template is finished here, before its instance is copied from it.
                     prepareNew: (t, entry) => {
                         t.color = t.color || pickColor();
@@ -339,7 +399,7 @@ export async function processLastMessage() {
 
                 post = r.scene;
                 // Real ids in the speaker blocks, and the chosen NPC's name where the LLM made up another one.
-                const rewritten = rewriteReply(msg.mes, npcEntries, r.ids || [], choices, lookups, post);
+                const rewritten = rewriteReply(msg.mes, npcEntries, r.ids || [], choices, lookups, post, r.renames || []);
                 if (rewritten !== msg.mes) {
                     msg.mes = rewritten;
                     if (Array.isArray(msg.swipes) && msg.swipe_id !== undefined) msg.swipes[msg.swipe_id] = rewritten;

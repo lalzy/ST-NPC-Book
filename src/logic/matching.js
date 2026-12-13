@@ -1,6 +1,7 @@
 // NPC Book — pure logic (no DOM / no SillyTavern imports). Testable in Node.
 // Identity matching: resolves tracker entries and references to library NPCs.
 
+import { isTempName } from './namePool.js';
 import { normalize, editDistance } from './text.js';
 
 const STOPWORDS = new Set(['the', 'and', 'a', 'an', 'of', 'to', 'in', 'on', 'at', 'is', 'was', 'with', 'for', 'her', 'his', 'she', 'he', 'they', 'year', 'years', 'old', 'yo']);
@@ -185,7 +186,8 @@ function roleInText(role, text) {
  * Returns [{ id, score, name, role }] where name / role are the 0..1 parts that matched.
  */
 export function identityCandidates(entry, pool, { min = 0.7, limit = 5 } = {}) {
-    const name = String(entry?.name ?? '').trim();
+    const rawName = String(entry?.name ?? '').trim();
+    const name = isTempName(rawName) ? '' : rawName;
     const eRole = traitOf(entry, 'role') || traitOf(entry, 'occupation');
     const eGender = genderClass(traitOf(entry, 'gender'));
     // The entry's own words about itself ("Elderly high elf wizard…"): a card's role found there counts as a role match.

@@ -5,6 +5,7 @@ import { ctx } from '../../core/context.js';
 import { save, settings } from '../../core/settings.js';
 import { esc } from '../../core/utils.js';
 import { updateAutoInjection } from '../../prompt/injection.js';
+import { parseNameLines, parseNamesCsv } from '../../logic/namePool.js';
 import { buildInstructionText } from '../../prompt/instructions.js';
 import { installPmEntries, renderPmStatus } from '../../prompt/promptManager.js';
 import { buildSceneText } from '../../prompt/sceneText.js';
@@ -44,6 +45,7 @@ export async function mountSettings() {
     bind('#npcb_instr_role', 'instrRole', 'number');
     bind('#npcb_header', 'sceneHeader');
     bind('#npcb_autocreate', 'autoCreate', 'checkbox');
+    bind('#npcb_usenamepool', 'useNamePool', 'checkbox');
     bind('#npcb_autofolder', 'autoFolder');
     bind('#npcb_maxnew', 'maxNewPerReply', 'number');
     bind('#npcb_trackchar', 'trackChar', 'checkbox');
@@ -91,14 +93,73 @@ export async function mountSettings() {
         const html = tpl ? $(`#${tpl}`).html() : `<div style="text-align:left">${esc($(e.currentTarget).attr('title') || '')}</div>`;
         await c.callGenericPopup(html, c.POPUP_TYPE.TEXT, '', { wide: !!tpl, allowVerticalScrolling: true });
     });
+    const syncNameCounts = () => {
+        const s = settings();
+        const fmt = (arr) => `${(Array.isArray(arr) ? arr.length : 0).toLocaleString()} names`;
+        root.find('#npcb_boynames_count').text(fmt(s.boyNames));
+        root.find('#npcb_girlnames_count').text(fmt(s.girlNames));
+    };
+    root.on('click', '.npcb-namecsv-edit', async (e) => {
+        const pool = String($(e.currentTarget).data('pool'));
+        const label = pool === 'boyNames' ? 'Boys' : 'Girls';
+        const c = ctx();
+        const cur = Array.isArray(settings()[pool]) ? settings()[pool] : [];
+        const box = $(`<div class="npcb-prompt-editor">
+            <h3>${label} names</h3>
+            <div class="npcb-prompt-hint"><small>One name per line (or comma-separated). Duplicates are removed automatically.</small></div>
+            <textarea class="text_pole" rows="16" placeholder="Type or paste names here…"></textarea>
+        </div>`);
+        const ta = box.find('textarea').val(cur.join('\n'));
+        const ok = await c.callGenericPopup(box, c.POPUP_TYPE.CONFIRM, '', { wide: true, large: true, allowVerticalScrolling: true, okButton: 'Save', cancelButton: 'Cancel' });
+        if (!ok) return;
+        const names = parseNameLines(ta.val());
+        settings()[pool] = names;
+        save();
+        syncNameCounts();
+        updateAutoInjection();
+        toastr.success(`Saved ${names.length.toLocaleString()} ${label.toLowerCase()} names.`, 'NPC Book');
+    });
+    root.on('click', '.npcb-namecsv-up', (e) => {
+        const pool = String($(e.currentTarget).data('pool'));
+        root.find(`.npcb-namecsv-file[data-pool="${pool}"]`).trigger('click');
+    });
+    root.on('change', '.npcb-namecsv-file', async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        const pool = String($(e.currentTarget).data('pool'));
+        const label = pool === 'boyNames' ? 'Boys' : 'Girls';
+        try {
+            const names = parseNamesCsv(await file.text());
+            if (!names.length) { toastr.warning(`No names found in ${file.name}.`, 'NPC Book'); return; }
+            settings()[pool] = names;
+            save();
+            syncNameCounts();
+            updateAutoInjection();
+            toastr.success(`Loaded ${names.length.toLocaleString()} ${label.toLowerCase()} names from ${file.name}.`, 'NPC Book');
+        } catch (err) {
+            console.warn('[NPC Book] CSV parse failed', err);
+            toastr.error(`Could not read ${file.name}.`, 'NPC Book');
+        }
+    });
+    root.on('click', '.npcb-namecsv-clr', (e) => {
+        const pool = String($(e.currentTarget).data('pool'));
+        const label = pool === 'boyNames' ? 'Boys' : 'Girls';
+        settings()[pool] = [];
+        save();
+        syncNameCounts();
+        updateAutoInjection();
+        toastr.info(`Cleared ${label.toLowerCase()} names list.`, 'NPC Book');
+    });
     syncModeUi();
     syncPromptButtons();
+    syncNameCounts();
     renderPmStatus();
 }
 
 /** Prompt texts edited in a popup: settings key → title, default, placeholder hint, and what to refresh after saving. */
 const PROMPT_EDITORS = {
-    instructions: { title: 'Tracking prompt', def: DEFAULT_INSTRUCTIONS, hint: 'Placeholders: [[EXCLUDE]] [[MAX_NEW]] [[SPEAKER_RULE]] [[OUTFIT_RULES]] [[USER_EXAMPLE]] [[USER]] [[CHAR]] [[POSTURES]] [[STATES]] [[TRAIT_KEYS]] [[TRAIT_EXAMPLE]] [[LIBRARY]]. The LLM must answer with an <npcs>[...]</npcs> JSON block.' },
+    instructions: { title: 'Tracking prompt', def: DEFAULT_INSTRUCTIONS, hint: 'Placeholders: [[EXCLUDE]] [[MAX_NEW]] [[NAME_RULE]] [[SPEAKER_RULE]] [[OUTFIT_RULES]] [[USER_EXAMPLE]] [[USER]] [[CHAR]] [[POSTURES]] [[STATES]] [[TRAIT_KEYS]] [[TRAIT_EXAMPLE]] [[LIBRARY]]. The LLM must answer with an <npcs>[...]</npcs> JSON block.' },
     outfitRules: { title: 'Clothing rules', def: DEFAULT_OUTFIT_RULES, hint: 'Inserted at [[OUTFIT_RULES]] (sister extensions add their rules there too). Placeholders: [[CONDITIONS]] [[SLOTS]].' },
     speakerRule: { title: 'Speaker rule', def: DEFAULT_SPEAKER_RULE, hint: 'Inserted at [[SPEAKER_RULE]]. The LLM wraps each character\'s part in <npc id="ID">…</npc>.' },
     speakerReminder: { title: 'Speaker reminder', def: DEFAULT_SPEAKER_REMINDER, hint: 'Sent right before every reply (in chat, depth 0). [[IDS]] = ids of the characters in the scene. Empty = off.' },

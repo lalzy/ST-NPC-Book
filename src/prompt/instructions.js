@@ -37,7 +37,17 @@ export function buildInstructionText() {
     const trackUser = s.trackUser && userInScene(promptUser());
     const byName = (a, b) => String(a.name).localeCompare(String(b.name));
     const libLines = Object.values(scene.instances).filter(isMainCast).sort(byName).map(t => knownNpcLine(t, traitsOf(t, 'instance')?.role));
-    const text = String(s.instructions || '')
+    const hasNamePool = !!s.useNamePool && ((s.boyNames?.length > 0) || (s.girlNames?.length > 0));
+    const nameRule = hasNamePool
+        ? 'NAMING RULE (mandatory): NEVER invent a personal name for a new character. Always use "to_be_allocated" (or "to_be_allocated_2", "to_be_allocated_3") as BOTH their "id" AND their "name" in <npcs>, AND wherever they are named in your reply text; a real gender-matched name is injected automatically afterwards. '
+        : '';
+    let rawInstr = String(s.instructions || '');
+    if (hasNamePool && !rawInstr.includes('[[NAME_RULE]]')) {
+        const injected = rawInstr.replace(/(\[\[SPEAKER_RULE\]\]|Example:)/, `${nameRule}\n$1`);
+        rawInstr = injected !== rawInstr ? injected : `${rawInstr}\n${nameRule}`;
+    }
+    let text = rawInstr
+        .replaceAll('[[NAME_RULE]]', nameRule)
         .replaceAll('[[SPEAKER_RULE]]', s.enabled && s.speakerPortraits ? s.speakerRule : '')
         .replaceAll('[[OUTFIT_RULES]]', [s.trackOutfits ? s.outfitRules : '', trackUser ? DEFAULT_USER_RULE : '', fieldInstructions(), ...extInstructions()].filter(Boolean).join('\n'))
         .replaceAll('[[USER_EXAMPLE]]', trackUser ? `,\n  {"id": "user", "posture": "${s.postures[1] ?? s.postures[0] ?? 'Sitting'}"}` : '')
@@ -52,6 +62,9 @@ export function buildInstructionText() {
         .replaceAll('[[TRAIT_KEYS]]', keys.join(', '))
         .replaceAll('[[TRAIT_EXAMPLE]]', keys.map(k => `"${k}": "${TRAIT_SAMPLES[normalize(k)] ?? 'unknown'}"`).join(', '))
         .replaceAll('[[LIBRARY]]', libLines.length ? libLines.join('\n') : '(none yet)');
+    if (hasNamePool) {
+        text = text.replace(/"id":\s*"to_be_allocated",\s*"name":\s*"Mara"/g, '"id": "to_be_allocated", "name": "to_be_allocated"');
+    }
     // Sister extensions: their own [[PLACEHOLDERS]], then transformInstructions. Without any, the text is unchanged.
     return String(pipe('transformInstructions', extPlaceholders(text), { autoCreate: s.autoCreate }) ?? '');
 }
@@ -90,5 +103,10 @@ export function buildSpeakerReminder() {
     const text = String(s.speakerReminder || '').trim();
     if (!s.enabled || !s.speakerPortraits || !text || !hasChat()) return '';
     const ids = speakerIds();
-    return ids.length ? text.replaceAll('[[IDS]]', ids.join(', ')) : '';
+    if (!ids.length) return '';
+    let out = text.replaceAll('[[IDS]]', ids.join(', '));
+    if (s.useNamePool && ((s.boyNames?.length > 0) || (s.girlNames?.length > 0))) {
+        out += ' [For any new character, do NOT invent a name — use "to_be_allocated" as both id and name.]';
+    }
+    return out;
 }

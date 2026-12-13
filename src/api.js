@@ -18,6 +18,7 @@ import { cleanId, normalize, pickEnum, slugify, uniqueId } from './logic/text.js
 import { closestEnum } from './logic/enumMatch.js';
 import { updateAutoInjection } from './prompt/injection.js';
 import { currentUser, personaData, personaIdentity, personaKey, userIdentity } from './scene/persona.js';
+import { pickRandomName } from './logic/namePool.js';
 import { addTemporaryToScene, addToScene, currentScene, currentRoster, findInstance, markDead, promptScene, removeFromScene, rosterAtMessage, writeCurrentScene } from './scene/roster.js';
 import { avatarHtml } from './ui/avatar.js';
 import { injectStyle } from './ui/injectStyle.js';
@@ -277,6 +278,16 @@ export function exposePublicApi() {
          * id (made unique across every library and this chat), or null.
          */
         createTemporary: (def, opts) => addTemporaryToScene(def, opts),
+        /** Pick a random gender-matched name from the user's loaded Boys/Girls name pools (or '' if disabled / none loaded). Pass { force: true } to ignore the toggle. */
+        pickRandomName: ({ gender = '', pronouns = '', usedNames = null, force = false } = {}) => {
+            const s = settings();
+            if (!force && !s.useNamePool) return '';
+            const used = usedNames ?? [
+                ...Object.values(allTemplates()).map(x => x?.name),
+                ...(hasChat() ? Object.values(currentScene().instances || {}).map(x => x?.name) : []),
+            ].filter(Boolean);
+            return pickRandomName({ gender, pronouns, boyNames: s.boyNames, girlNames: s.girlNames, usedNames: used });
+        },
         isRepeatable: (card) => isRepeatable(card),
         /** Take an NPC out of the scene (its instance stays in the chat). */
         removeFromScene: (id) => removeFromScene(id),
