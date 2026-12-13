@@ -1,7 +1,10 @@
 // LLM assist side panel for the Card tab: render, run, apply and event wiring.
 
 import { ctx } from '../../core/context.js';
+import { extensions } from '../../core/runtime.js';
+import { lib } from '../../core/settings.js';
 import { esc } from '../../core/utils.js';
+import { libState } from '../library/state.js';
 import { assistJson, buildCardAssist, readCardAnswer } from './assistPrompts.js';
 import { ASSIST_FIELDS, ASSIST_TEXTAREA, assist, editorTab, isEmptyValue, libEd, readCardEditor, valueText } from './assistState.js';
 
@@ -18,6 +21,29 @@ export function renderAssist() {
     $('#npcb_library .npcb-modal-panel').toggleClass('npcb-assist-open', assist.open);
     libEd().find('.npcb-ed-assist').toggleClass('active', assist.open);
     if (!assist.open || !libEd().find('.npcb-tabs').length) { panel.hide().empty(); markAssistTargets(); return; }
+    const tab = editorTab();
+    if (tab.startsWith('ext:')) {
+        const ext = extensions.get(tab.slice(4));
+        if (typeof ext?.cardTab?.renderAssist === 'function') {
+            if (!libState.draftExt[ext.id]) libState.draftExt[ext.id] = typeof ext.defaultData === 'function' ? ext.defaultData() : {};
+            panel.show().empty();
+            markAssistTargets();
+            try {
+                ext.cardTab.renderAssist(panel, {
+                    data: libState.draftExt[ext.id],
+                    template: libState.isNew ? null : lib()[libState.selected],
+                    isNew: libState.isNew,
+                    id: libState.selected,
+                    readCard: readCardEditor,
+                    close: () => { assist.open = false; renderAssist(); },
+                });
+            } catch (e) {
+                console.error(`[NPC Book] ${ext.id} cardTab.renderAssist failed`, e);
+                panel.text(`Error: ${e.message}`);
+            }
+            return;
+        }
+    }
     if (!assist.card.fields) {
         const cur = readCardEditor();
         const empty = ASSIST_FIELDS.filter(f => f.key !== 'color' && isEmptyValue(cur[f.key])).map(f => f.key);
