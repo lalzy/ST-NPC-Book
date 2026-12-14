@@ -67,23 +67,34 @@ export function ensureLibraryModal() {
         s.folderCollapsed = s.folderCollapsed.includes(path) ? s.folderCollapsed.filter(f => f !== path) : [...s.folderCollapsed, path];
         save(); renderLibraryList();
     });
-    // drag an NPC onto a folder (or onto empty list space for the top level)
+    // drag an NPC onto a folder header, anywhere inside an expanded folder, or onto empty list space for the top level
     modal.on('dragstart', '.npcb-lib-item', (e) => { e.originalEvent.dataTransfer.setData('text/x-npcb-id', String($(e.currentTarget).data('id'))); e.originalEvent.dataTransfer.effectAllowed = 'move'; });
-    modal.on('dragover', '.npcb-lib-folder, .npcb-lib-list', (e) => {
+    modal.on('dragend', '.npcb-lib-item', () => { modal.find('.npcb-drop').removeClass('npcb-drop'); });
+    modal.on('dragover', '.npcb-lib-folder, .npcb-lib-fbody, .npcb-lib-list', (e) => {
         if (![...(e.originalEvent.dataTransfer?.types || [])].includes('text/x-npcb-id')) return;
         e.preventDefault();
         e.stopPropagation();
         modal.find('.npcb-drop').removeClass('npcb-drop');
-        $(e.currentTarget).addClass('npcb-drop');
+        const cur = $(e.currentTarget);
+        cur.addClass('npcb-drop');
+        if (cur.is('.npcb-lib-fbody')) {
+            const p = String(cur.data('path'));
+            modal.find('.npcb-lib-folder').filter((_, el) => String($(el).data('path')) === p).addClass('npcb-drop');
+        }
     });
-    modal.on('dragleave drop', '.npcb-lib-folder, .npcb-lib-list', (e) => { $(e.currentTarget).removeClass('npcb-drop'); });
-    modal.on('drop', '.npcb-lib-folder, .npcb-lib-list', (e) => {
+    modal.on('dragleave', '.npcb-lib-folder, .npcb-lib-fbody, .npcb-lib-list', (e) => {
+        if (e.originalEvent.relatedTarget && e.currentTarget.contains(e.originalEvent.relatedTarget)) return;
+        $(e.currentTarget).removeClass('npcb-drop');
+    });
+    modal.on('drop', '.npcb-lib-folder, .npcb-lib-fbody, .npcb-lib-list', (e) => {
         const id = e.originalEvent.dataTransfer?.getData('text/x-npcb-id');
         if (!id) return;
         e.preventDefault();
         e.stopPropagation();
         modal.find('.npcb-drop').removeClass('npcb-drop');
-        moveNpcToFolder(id, $(e.currentTarget).is('.npcb-lib-folder') ? String($(e.currentTarget).data('path')) : '');
+        const cur = $(e.currentTarget);
+        const targetFolder = cur.is('.npcb-lib-folder, .npcb-lib-fbody') ? String(cur.data('path')) : '';
+        moveNpcToFolder(id, targetFolder);
     });
     modal.on('input', '.npcb-lib-search', renderLibraryList);
     modal.on('click', '.npcb-lib-item', (e) => selectTemplate($(e.currentTarget).data('id')));

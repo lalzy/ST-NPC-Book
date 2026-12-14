@@ -10,7 +10,7 @@ import { avatarHtml } from '../avatar.js';
 import { libState } from './state.js';
 
 function libItemHtml(t, present, depth, showPath) {
-    return `<div class="npcb-lib-item ${t.id === libState.selected && !libState.isNew ? 'active' : ''}" data-id="${esc(t.id)}" draggable="true" style="padding-left:${6 + depth * 14}px">
+    return `<div class="npcb-lib-item ${t.id === libState.selected && !libState.isNew ? 'active' : ''}" data-id="${esc(t.id)}" data-folder="${esc(normFolder(t.folder))}" draggable="true" style="padding-left:${6 + depth * 14}px">
           ${avatarHtml(t, t.name, 'npcb-ava-sm')}
           <div class="npcb-lib-item-text"><div>${esc(t.name)} ${present.has(t.id) ? '<i class="fa-solid fa-circle npcb-present-dot" title="In this scene"></i>' : ''}${t.auto ? ' <small class="npcb-badge">auto</small>' : ''}</div>
           <small class="npcb-dim">${esc(showPath && t.folder ? `${t.folder} · ${t.id}` : t.id)}</small></div>
@@ -44,7 +44,7 @@ export function renderLibraryList() {
                 <i class="fa-solid fa-chevron-${open ? 'down' : 'right'} npcb-lib-fchev"></i><i class="fa-solid fa-folder${open ? '-open' : ''}"></i>
                 <span class="npcb-lib-fname">${esc(f.split('/').pop())}</span><small class="npcb-dim">${countIn(f)}</small>
                 <i class="fa-solid fa-ellipsis npcb-lib-fmenu" title="Folder actions"></i></div>`;
-            if (open) html += draw(f, depth + 1);
+            if (open) html += `<div class="npcb-lib-fbody" data-path="${esc(f)}">${draw(f, depth + 1)}</div>`;
         }
         return html + npcsIn(parent).map(t => libItemHtml(t, present, depth, false)).join('');
     };
