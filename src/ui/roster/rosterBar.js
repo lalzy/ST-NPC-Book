@@ -5,9 +5,10 @@ import { HEX_RE } from '../../constants.js';
 import { ctx, hasChat } from '../../core/context.js';
 import { chatNewNpcFolder, newNpcFolder } from '../../core/folders.js';
 import { extensions } from '../../core/runtime.js';
-import { sceneButtonsOf } from '../../core/extHooks.js';
+import { activeDisplayOverlay, sceneButtonsOf } from '../../core/extHooks.js';
 import { save, settings } from '../../core/settings.js';
 import { esc } from '../../core/utils.js';
+import { activeInstances } from '../../logic/instances.js';
 import { ensurePortrait } from '../../portraits/portraitQueue.js';
 import { updateAutoInjection } from '../../prompt/injection.js';
 import { currentUser, pendingPersonaChanges, personaKey, setUserInScene, userInScene } from '../../scene/persona.js';
@@ -69,7 +70,8 @@ export function renderRoster() {
     bar.find('.npcb-roster-folder')
         .toggleClass('fa-folder', chatFolder === undefined).toggleClass('fa-folder-open', chatFolder !== undefined)
         .attr('title', `New NPCs go to: ${where}${chatFolder !== undefined ? ' (this chat)' : ' (default from Settings)'}. Click to change.`);
-    const roster = currentRoster();
+    const overlay = activeDisplayOverlay();
+    const roster = overlay?.scene ? activeInstances(overlay.scene) : currentRoster();
     bar.find('.npcb-roster-count').text(roster.length ? `(${roster.length})` : '');
     // several of one card in the scene (a repeatable card: three goblins): each card shows its number of them
     const kinds = new Map();

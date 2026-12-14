@@ -1,6 +1,6 @@
 // Popover editor for one NPC instance of the chat: live state and outfit, plus buttons for sister-extension sheets.
 
-import { callExt, extsWith, outfitCatalog, sheetLabelOf, sheetSaved } from '../../core/extHooks.js';
+import { activeDisplayOverlay, callExt, extsWith, outfitCatalog, sheetLabelOf, sheetSaved } from '../../core/extHooks.js';
 import { extensions } from '../../core/runtime.js';
 import { settings } from '../../core/settings.js';
 import { clone, esc, selectOptions } from '../../core/utils.js';
@@ -21,7 +21,9 @@ import { lockedStateHtml } from '../traitInput.js';
 
 export function openInstanceEditor(id, anchor) {
     closePopovers();
-    const inst = currentScene().instances[id];
+    const overlay = activeDisplayOverlay();
+    const baseScene = overlay?.scene || currentScene();
+    const inst = baseScene.instances[id];
     if (!inst) return;
     const t = inst;
     const s = settings();
@@ -42,7 +44,7 @@ export function openInstanceEditor(id, anchor) {
         .filter(h => typeof h === 'string' && h);
     const pop = $(`<div class="npcb-popover npcb-inst" data-npcb-inst="${esc(id)}">
         <div class="npcb-inst-head">${avatarHtml(t, name, 'npcb-ava-md')}
-            <div><b>${esc(name)}</b><br><small class="npcb-dim">${esc(id)}</small></div>
+            <div><b>${esc(name)}</b><br><small class="npcb-dim">${esc(id)}${overlay ? ` · ${esc(overlay.label)}` : ''}</small></div>
             ${heads.length ? `<div class="npcb-inst-head-ext">${heads.join('')}</div>` : ''}
         </div>
         <div class="npcb-tabs">${st.firstHeads}<div class="npcb-tab active" data-tab="state">State</div>${tabHeadHtml('outfit', { label: 'Outfit', icon: 'fa-shirt', iconOnly: true })}${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: chatTabOf(x).label || x.cardTab.label || x.id, icon: chatTabOf(x).icon || x.cardTab.icon, iconOnly: !!(chatTabOf(x).iconOnly ?? x.cardTab.iconOnly) })).join('')}${st.heads}</div>
@@ -101,7 +103,8 @@ export function openInstanceEditor(id, anchor) {
         placePopover(pop, anchor);
     });
     pop.on('click', '.npcb-i-save', () => {
-        const scene = cloneScene(currentScene());
+        const liveOverlay = activeDisplayOverlay();
+        const scene = cloneScene(liveOverlay?.scene || currentScene());
         const target = scene.instances[id];
         if (target) {
             if (JSON.stringify(draftOutfit) !== JSON.stringify(outfit0)) target.dressed = true;
@@ -110,7 +113,8 @@ export function openInstanceEditor(id, anchor) {
             target.state = String(pop.find('.npcb-i-state').val() ?? '');
             target.feelings = String(pop.find('.npcb-i-feelings').val() ?? '').trim();
             if (savedExt.length) target.ext = { ...(target.ext || {}), ...clone(draftExt) };
-            writeCurrentScene(scene);
+            if (liveOverlay?.onSave) liveOverlay.onSave(scene, id);
+            else writeCurrentScene(scene);
             for (const x of savedExt) sheetSaved(x, 'cardTab', { id, scope: 'instance', data: draftExt[x.id] });
         }
         closePopovers();

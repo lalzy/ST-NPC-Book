@@ -145,3 +145,23 @@ export function sceneButtonsOf() {
     }
     return out;
 }
+
+/**
+ * First active display-scene overlay registered by a sister extension (`displayScene()` -> `{ scene, label?, onSave? }`),
+ * used when a modal (e.g. Phone) is open and maintains its own staged copy of NPC states before committing to main chat.
+ */
+export function activeDisplayOverlay() {
+    for (const ext of extsWith('displayScene')) {
+        const res = callExt(ext, 'displayScene');
+        if (res && typeof res === 'object' && res.scene && res.scene.instances) {
+            return {
+                ext,
+                scene: res.scene,
+                label: res.label ? String(res.label) : (ext.label || ext.id),
+                onSave: typeof res.onSave === 'function' ? res.onSave : null,
+            };
+        }
+    }
+    return null;
+}
+

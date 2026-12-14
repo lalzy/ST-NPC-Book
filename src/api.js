@@ -341,18 +341,16 @@ export function exposePublicApi() {
         /** The open chat's instance of an NPC (active or not), or null. */
         getInstance: (ref) => (hasChat() ? findInstance(ref) : null),
         /**
-         * Apply a tracker-style change entry to an NPC instance in this chat (full parity with main-chat tracker:
-         * posture, state/mood, feelings, outfit/clothing/wear/remove/condition, details (with append/prepend/replace),
-         * description, traits, profile fields, dead, custom fields, and every sister extension's transformEntry +
-         * onTrackerEntry hooks — Relationships, Wardrobe, RPG, etc.) without altering main-chat narration.
+         * Pure scene mutation: apply a tracker-style change entry to `targetScene` (without modifying main-chat state).
+         * Returns `{ scene, changed }` where `scene` is a cloned, updated scene (or null if the NPC wasn't found).
          */
-        applyInstanceEntry(ref, rawEntry, { source = 'tracker', text = null } = {}) {
-            if (!hasChat() || !rawEntry || typeof rawEntry !== 'object') return false;
-            const scene = cloneScene(currentScene());
+        applyEntryToScene(targetScene, ref, rawEntry, { source = 'tracker', text = null } = {}) {
+            if (!targetScene || !rawEntry || typeof rawEntry !== 'object') return { scene: targetScene, changed: false };
+            const scene = cloneScene(targetScene);
             const inst = findInstance(ref, scene);
-            if (!inst) return false;
+            if (!inst) return { scene, changed: false };
             const entry = transformEntry({ ...rawEntry, id: inst.id }, { source, messageIndex: (ctx().chat || []).length - 1 });
-            if (!entry) return false;
+            if (!entry) return { scene, changed: false };
             const s = settings();
             let changed = false;
 
@@ -428,8 +426,23 @@ export function exposePublicApi() {
             if (!changed && (JSON.stringify(inst.ext || {}) !== extBefore || JSON.stringify(scene.instances) !== sceneBeforeJson)) {
                 changed = true;
             }
+            return { scene, changed };
+        },
+        /**
+         * Apply a tracker-style change entry directly to this chat's main scene and persist it.
+         */
+        applyInstanceEntry(ref, rawEntry, opts = {}) {
+            if (!hasChat()) return false;
+            const { scene, changed } = window.NPCBook.applyEntryToScene(currentScene(), ref, rawEntry, opts);
             if (!changed) return false;
             writeCurrentScene(scene);
+            updateAutoInjection();
+            return true;
+        },
+        /** Commit a staged scene (e.g. from Phone when sending the next main-chat message) into the chat's main scene. */
+        commitScene(scene) {
+            if (!hasChat() || !scene || !scene.instances) return false;
+            writeCurrentScene(cloneScene(scene));
             updateAutoInjection();
             return true;
         },
@@ -437,10 +450,10 @@ export function exposePublicApi() {
         updateInstanceState(ref, patch, opts) {
             return window.NPCBook.applyInstanceEntry(ref, patch, opts);
         },
-        /** Complete authoritative <char> XML block for an NPC instance (state, feelings, wearing, wardrobe, relationships, all sister extensions). */
-        buildCharContext(ref) {
+        /** Complete authoritative <char> XML block for an NPC instance (optionally from a staged `scene`). */
+        buildCharContext(ref, { scene = null } = {}) {
             if (!hasChat()) return '';
-            const inst = findInstance(ref);
+            const inst = scene ? findInstance(ref, scene) : findInstance(ref);
             return inst ? buildCharBlock(inst) : '';
         },
         /** Tracking rules for NPC Book + all installed sister extensions (pass { excludeExtIds: ['phone'] } from Phone). */
