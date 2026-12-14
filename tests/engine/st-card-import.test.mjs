@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SLOTS } from '../../src/logic/slots.js';
-import { buildStImportPrompt, extractStCardText, parseStImportResult, rawStCardToDraft } from '../../src/logic/stCardImport.js';
+import { buildStImportPrompt, extractStCardText, parseStImportJson, parseStImportResult, rawStCardToDraft } from '../../src/logic/stCardImport.js';
 
 test('extractStCardText reads both V1 top-level and V2 data fields', () => {
     const v1 = extractStCardText({ name: 'Mary Sue', description: 'Age: 43', personality: 'Blunt', avatar: 'Mary Sue.png' });
@@ -92,3 +92,37 @@ test('rawStCardToDraft provides non-LLM fallback combining description and perso
     assert.equal(draft.details, 'Tall smith.\n\nStoic.');
     assert.deepEqual(draft.outfit, []);
 });
+
+test('parseStImportJson handles broken LLM JSON without relying on strict JSON.parse', () => {
+    // Missing closing quote on key, unquoted value, missing closing brace
+    assert.deepEqual(parseStImportJson('{"something: something'), { something: 'something' });
+    // Trailing comma inside and after closing brace
+    assert.deepEqual(parseStImportJson('{"something":"something",},'), { something: 'something' });
+    // Unescaped W++ quotes inside details, single quotes, invalid escapes, comments, missing & double commas, truncated end
+    const messy = `Here is the converted card:
+\`\`\`json
+{
+  "name": 'Seraphina', // forest guardian
+  "traits: {
+    "race": "fairy"
+    "gender": "female",,
+    "role": Guardian of Eldoria
+  },
+  "details": "[Personality= "caring", "protective", "kind"]\nShe\\'s gentle and says "Welcome."",
+  "outfit": [
+    {"name": "Black sundress", "slots": ["upper_outer", "lower_outer",],},
+  ],
+\`\`\`
+Hope that helps!`;
+    const parsed = parseStImportJson(messy);
+    assert.equal(parsed.name, 'Seraphina');
+    assert.equal(parsed.traits.race, 'fairy');
+    assert.equal(parsed.traits.gender, 'female');
+    assert.equal(parsed.traits.role, 'Guardian of Eldoria');
+    assert.match(parsed.details, /"caring", "protective", "kind"/);
+    assert.match(parsed.details, /She's gentle and says "Welcome."/);
+    assert.equal(parsed.outfit.length, 1);
+    assert.equal(parsed.outfit[0].name, 'Black sundress');
+    assert.deepEqual(parsed.outfit[0].slots, ['upper_outer', 'lower_outer']);
+});
+

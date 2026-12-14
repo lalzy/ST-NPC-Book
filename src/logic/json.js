@@ -89,6 +89,236 @@ export function parseLenientJson(raw) {
     return JSON.parse(escapeControlCharsInStrings(quoteBareWords(stripTrailingCommas(s))));
 }
 
+/**
+ * Non-strict recursive-descent parser for messy LLM JSON output.
+ * Handles: missing closing quotes on keys ({"something: something), unescaped inner quotes
+ * (e.g. W++ profiles or dialogue), trailing/double commas ({"a":"b",},), missing commas,
+ * single-quoted strings, invalid backslash escapes (\'), raw newlines/tabs, JS comments,
+ * unquoted multi-word values, Python True/False/None, and truncated/unclosed endings.
+ */
+export function parseForgivingJson(raw) {
+    let s = String(raw ?? '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
+    if (!s) throw new Error('Empty LLM response');
+
+    // Prefer fenced JSON block when prose wraps the answer
+    const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+    let bestFence = '';
+    for (const m of s.matchAll(fenceRe)) {
+        const body = m[1].trim();
+        if (/[[{]/.test(body) && body.length > bestFence.length) bestFence = body;
+    }
+    if (bestFence) s = bestFence;
+
+    // Fast path: if lenient JSON.parse already succeeds, return it directly
+    try {
+        const fast = parseLenientJson(s);
+        if (fast && typeof fast === 'object') return fast;
+    } catch { /* fall through to forgiving recursive-descent parser */ }
+
+    s = s.replace(/[“”]/g, '"').replace(/[‘’]/g, '\'');
+    const start = s.search(/[[{]/);
+    if (start < 0) throw new Error('No JSON object or array found in LLM response');
+    let i = start;
+    const n = s.length;
+
+    const skipWs = () => {
+        while (i < n) {
+            const ch = s[i];
+            if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i++; continue; }
+            if (ch === '/' && s[i + 1] === '/') { i += 2; while (i < n && s[i] !== '\n') i++; continue; }
+            if (ch === '/' && s[i + 1] === '*') { i += 2; while (i < n && !(s[i] === '*' && s[i + 1] === '/')) i++; i = Math.min(n, i + 2); continue; }
+            break;
+        }
+    };
+
+    const skipWsAt = (pos) => {
+        let p = pos;
+        let sawNewline = false;
+        while (p < n) {
+            const ch = s[p];
+            if (ch === '\n' || ch === '\r') { sawNewline = true; p++; continue; }
+            if (ch === ' ' || ch === '\t') { p++; continue; }
+            if (ch === '/' && s[p + 1] === '/') { p += 2; while (p < n && s[p] !== '\n') p++; continue; }
+            if (ch === '/' && s[p + 1] === '*') { p += 2; while (p < n && !(s[p] === '*' && s[p + 1] === '/')) p++; p = Math.min(n, p + 2); continue; }
+            break;
+        }
+        return { p, sawNewline };
+    };
+
+    /** True if position `p` starts a plausible object property key followed by `:` (or `=`). */
+    const looksLikeKeyStart = (p) => {
+        if (p >= n) return false;
+        const ch = s[p];
+        if (ch === '"' || ch === '\'') {
+            let j = p + 1;
+            while (j < n && s[j] !== ch && s[j] !== '\n' && s[j] !== '\r') {
+                if (s[j] === '\\') j++;
+                j++;
+            }
+            if (j < n && s[j] === ch) {
+                const after = skipWsAt(j + 1).p;
+                return s[after] === ':' || s[after] === '=';
+            }
+            // Also tolerate a missing closing quote on the next key: `"key: val`
+            const colon = s.slice(p + 1, Math.min(n, p + 60)).match(/^[A-Za-z0-9_ -]{1,40}\s*:/);
+            return !!colon;
+        }
+        if (/[A-Za-z_]/.test(ch)) {
+            const m = s.slice(p, Math.min(n, p + 60)).match(/^[A-Za-z_][A-Za-z0-9_-]*\s*[:=]/);
+            return !!m;
+        }
+        return false;
+    };
+
+    const looksLikeStringEnd = (pos, mode) => {
+        const { p, sawNewline } = skipWsAt(pos);
+        if (p >= n) return true;
+        const next = s[p];
+        if (mode === 'arrVal') {
+            if (next === ',' || next === ']') return true;
+            if (sawNewline && (next === '"' || next === '\'' || next === '{' || next === '[' || next === ']')) return true;
+            return false;
+        }
+        // mode === 'objVal'
+        if (next === '}') return true;
+        if (next === ',') {
+            const after = skipWsAt(p + 1).p;
+            if (after >= n || s[after] === '}' || s[after] === ',') return true;
+            return looksLikeKeyStart(after);
+        }
+        if (sawNewline && looksLikeKeyStart(p)) return true;
+        return false;
+    };
+
+    const readString = (quote, mode = 'any') => {
+        i++; // skip opening quote
+        let out = '';
+        while (i < n) {
+            const ch = s[i];
+            if (ch === '\\') {
+                if (i + 1 >= n) { i++; break; }
+                const esc = s[i + 1];
+                if (esc === 'n') { out += '\n'; i += 2; continue; }
+                if (esc === 'r') { out += '\r'; i += 2; continue; }
+                if (esc === 't') { out += '\t'; i += 2; continue; }
+                if (esc === 'b') { out += '\b'; i += 2; continue; }
+                if (esc === 'f') { out += '\f'; i += 2; continue; }
+                if (esc === 'u' && /^[0-9a-fA-F]{4}$/.test(s.slice(i + 2, i + 6))) {
+                    out += String.fromCharCode(parseInt(s.slice(i + 2, i + 6), 16));
+                    i += 6;
+                    continue;
+                }
+                // Valid or invalid escape (\" \\ \/ \' \_ etc.): emit the escaped char literally
+                out += esc;
+                i += 2;
+                continue;
+            }
+            if (mode === 'key' && ch === ':') {
+                // Missing closing quote on key: {"something: value
+                const restLine = s.slice(i + 1, s.indexOf('\n', i) >= 0 ? s.indexOf('\n', i) : n);
+                const quoteBeforeColon = restLine.indexOf(quote);
+                const hasLaterColon = quoteBeforeColon >= 0 && /^\s*[:=]/.test(restLine.slice(quoteBeforeColon + 1));
+                if (!hasLaterColon) return out.trim(); // leave ':' for readObject
+            }
+            if (ch === quote) {
+                if (mode === 'key' || mode === 'any' || looksLikeStringEnd(i + 1, mode)) {
+                    i++;
+                    return out;
+                }
+                // Unescaped inner quote inside string value
+                out += ch;
+                i++;
+                continue;
+            }
+            out += ch;
+            i++;
+        }
+        return out;
+    };
+
+    const readBareValue = () => {
+        const startPos = i;
+        while (i < n) {
+            const ch = s[i];
+            if (ch === ',' || ch === '}' || ch === ']' || ch === '\n' || ch === '\r') break;
+            if (ch === '/' && (s[i + 1] === '/' || s[i + 1] === '*')) break;
+            i++;
+        }
+        const rawVal = s.slice(startPos, i).trim();
+        if (!rawVal) return '';
+        if (rawVal === 'true' || rawVal === 'True') return true;
+        if (rawVal === 'false' || rawVal === 'False') return false;
+        if (rawVal === 'null' || rawVal === 'None' || rawVal === 'undefined') return null;
+        if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(rawVal)) return Number(rawVal);
+        return rawVal;
+    };
+
+    const readValue = (mode = 'any') => {
+        skipWs();
+        if (i >= n) return null;
+        const ch = s[i];
+        if (ch === '{') return readObject();
+        if (ch === '[') return readArray();
+        if (ch === '"' || ch === '\'') return readString(ch, mode);
+        if (ch === ',' || ch === '}' || ch === ']') return '';
+        return readBareValue();
+    };
+
+    const readObject = () => {
+        const obj = {};
+        i++; // skip '{'
+        while (i < n) {
+            skipWs();
+            while (i < n && s[i] === ',') { i++; skipWs(); } // skip stray/trailing commas
+            if (i >= n) break;
+            if (s[i] === '}') { i++; break; }
+            if (s[i] === ']') { i++; break; } // mismatched closer
+            const beforeKey = i;
+            let key = '';
+            if (s[i] === '"' || s[i] === '\'') {
+                key = readString(s[i], 'key').trim();
+            } else {
+                const kStart = i;
+                while (i < n && !/[:=,\}\]\r\n]/.test(s[i])) i++;
+                key = s.slice(kStart, i).trim();
+            }
+            skipWs();
+            if (i < n && (s[i] === ':' || s[i] === '=')) {
+                i++;
+                const val = readValue('objVal');
+                if (key) obj[key] = val;
+            } else {
+                // No separator found: advance safely so we never loop forever
+                if (i === beforeKey) i++;
+                while (i < n && s[i] !== ',' && s[i] !== '}' && s[i] !== '\n') i++;
+            }
+            skipWs();
+            if (i < n && s[i] === ',') i++;
+        }
+        return obj;
+    };
+
+    const readArray = () => {
+        const arr = [];
+        i++; // skip '['
+        while (i < n) {
+            skipWs();
+            while (i < n && s[i] === ',') { i++; skipWs(); } // skip stray/trailing commas
+            if (i >= n) break;
+            if (s[i] === ']') { i++; break; }
+            if (s[i] === '}') { i++; break; } // mismatched closer
+            const before = i;
+            arr.push(readValue('arrVal'));
+            if (i === before) i++; // safety advance
+            skipWs();
+            if (i < n && s[i] === ',') i++;
+        }
+        return arr;
+    };
+
+    return readValue('any');
+}
+
 /** Escape raw control characters (newlines, tabs, etc.) inside JSON string literals so multi-line strings parse cleanly. */
 export function escapeControlCharsInStrings(json) {
     const s = String(json ?? '');

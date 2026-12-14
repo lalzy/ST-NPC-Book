@@ -2,7 +2,7 @@
 // Importing a SillyTavern character card into an NPC Book draft card (prompt builder + LLM answer parser).
 
 import { DEFAULT_ST_IMPORT_PROMPT } from '../constants.js';
-import { parseLenientJson } from './json.js';
+import { parseForgivingJson } from './json.js';
 import { applyClothing } from './outfit.js';
 import { defaultPronouns } from './profile.js';
 import { SLOTS } from './slots.js';
@@ -73,7 +73,7 @@ export function buildStImportPrompt(card, { traitKeys = ['race', 'age', 'gender'
 /** Parse the LLM's raw response text into a JSON object (stripping <think> blocks). */
 export function parseStImportJson(rawText) {
     const cleaned = String(rawText ?? '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
-    const json = parseLenientJson(cleaned);
+    const json = parseForgivingJson(cleaned);
     if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('LLM answer was not a JSON object');
     return json;
 }

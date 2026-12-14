@@ -142,11 +142,26 @@
 .npcb-menu-item i { width: 18px; text-align: center; opacity: .8; }
 .npcb-srv { text-align: left; }
 .npcb-srv .npcb-row > * { flex: 1; margin: 0; }
+.npcb-srv-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.npcb-srv-tab { width: auto !important; margin: 0 !important; padding: 5px 10px !important; font-size: .85em; }
+.npcb-srv-tab.active { border-color: var(--SmartThemeQuoteColor, #6a6) !important; background: color-mix(in srgb, var(--SmartThemeQuoteColor, #6a6) 20%, transparent); }
+.npcb-srv-tabs .npcb-srv-filter { flex: 1 1 160px; margin: 0; }
+.npcb-srv-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.npcb-srv-sub .npcb-srv-jump { width: auto; min-width: 160px; max-width: 280px; margin: 0; }
 .npcb-srv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
 .npcb-srv-item { cursor: pointer; border-radius: 8px; overflow: hidden; border: 1px solid var(--SmartThemeBorderColor); display: flex; flex-direction: column; }
-.npcb-srv-item:hover { outline: 2px solid var(--SmartThemeQuoteColor, #6a6); }
+.npcb-srv-item:hover, .npcb-srv-folder:hover { outline: 2px solid var(--SmartThemeQuoteColor, #6a6); }
 .npcb-srv-item img { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 22%; display: block; }
 .npcb-srv-item span { font-size: .7em; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npcb-srv-folder { cursor: pointer; border-radius: 8px; overflow: hidden; border: 1px solid var(--SmartThemeBorderColor); display: flex; flex-direction: column; background: color-mix(in srgb, var(--SmartThemeBlurTintColor, #1b1d23) 75%, transparent); }
+.npcb-srv-folder.pinned { border-color: var(--SmartThemeQuoteColor, #6a6); }
+.npcb-srv-fthumb { width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.04); font-size: 2.1em; opacity: .85; overflow: hidden; }
+.npcb-srv-fthumb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
+.npcb-srv-flabel { padding: 4px 6px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.npcb-srv-flabel b { font-size: .78em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npcb-srv-flabel small { font-size: .68em; }
+.npcb-srv-manual { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.npcb-srv-manual input { flex: 1; margin: 0; }
 .npcb-persona-char { text-align: left; display: flex; flex-direction: column; gap: 8px; }
 .npcb-doll-action { white-space: nowrap; width: fit-content; }
 .npcb-slot-add { display: flex; align-items: center; gap: 6px; }
