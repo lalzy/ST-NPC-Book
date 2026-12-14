@@ -97,7 +97,7 @@ function dialogueExamplesFor(t, inst) {
 }
 
 /** One NPC's <char> block, built from the chat's instance only (it carries its own card fields, wardrobe and ext data). */
-function buildCharBlock(inst) {
+export function buildCharBlock(inst) {
     const s = settings();
     const t = inst;
     const name = t?.name ?? inst.name ?? inst.id;

@@ -15,12 +15,38 @@ import { normalize } from '../logic/text.js';
 import { promptUser, userInScene } from '../scene/persona.js';
 import { promptScene } from '../scene/roster.js';
 
-function extInstructions() {
+function extInstructions(excludeExtIds = []) {
+    const skip = new Set((excludeExtIds || []).map(x => String(x || '').toLowerCase()));
     const out = [];
     for (const ext of extsWith('instructions')) {
+        if (skip.has(String(ext.id || '').toLowerCase())) continue;
         try { const t = ext.instructions({ autoCreate: settings().autoCreate }); if (t) out.push(String(t)); } catch (e) { console.warn(e); }
     }
     return out;
+}
+
+/**
+ * Tracking rules for updating an existing NPC instance (posture, state, feelings, clothing/wardrobe, custom fields,
+ * and every installed sister extension such as Relationships/Wardrobe/RPG), excluding `excludeExtIds`.
+ */
+export function buildTrackingRules({ excludeExtIds = [] } = {}) {
+    const s = settings();
+    if (!hasChat()) return '';
+    const c = ctx();
+    const parts = [
+        `Values:\n- "posture" is one of: ${s.postures.join(', ')}\n- "state" is one of: ${s.states.join(', ')}\n- "feelings" is the character's private thoughts right now, 1-2 sentences.`,
+        s.trackOutfits ? s.outfitRules : '',
+        fieldInstructions(),
+        ...extInstructions(excludeExtIds),
+    ].filter(Boolean).join('\n');
+    const text = parts
+        .replaceAll('[[CONDITIONS]]', s.conditions.join(', '))
+        .replaceAll('[[SLOTS]]', SLOTS.map(x => x.key).join(', '))
+        .replaceAll('[[USER]]', c.name1 || 'the user')
+        .replaceAll('[[CHAR]]', c.name2 || 'the main character')
+        .replaceAll('[[POSTURES]]', s.postures.join(', '))
+        .replaceAll('[[STATES]]', s.states.join(', '));
+    return extPlaceholders(text).trim();
 }
 
 export function buildInstructionText() {

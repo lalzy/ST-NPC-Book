@@ -3,21 +3,25 @@
 import { getUserAvatar } from '../../../../personas.js';
 import { SLOT_LABEL } from './constants.js';
 import { ctx, hasChat } from './core/context.js';
-import { outfitCatalog } from './core/extHooks.js';
+import { outfitCatalog, runEntryHooks, transformEntry } from './core/extHooks.js';
 import { extensions } from './core/runtime.js';
 import { lib, save, settings } from './core/settings.js';
 import { customFields, customSections, fieldKey, fieldValue, sourceValue } from './core/fields.js';
 import { allTemplates, anyTemplate, idTaken, isRepeatable, libraryOf } from './core/libraries.js';
 import { traitsOf } from './core/lockedTraits.js';
 import { clone, esc, indent, initials, xa, xt, downloadJson } from './core/utils.js';
+import { applyDetailsOverride } from './logic/castList.js';
 import { cloneScene, templateFingerprints } from './logic/instances.js';
 import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseForgivingJson } from './logic/json.js';
 import { resolveRef, nameSimilarity } from './logic/matching.js';
 import { applyClothing, applyOutfitChange, exposureSummary, findItem, findItemLoose, makeItem, normOutfitChange, outfitBySlot, resolveOutfit, wearItem } from './logic/outfit.js';
+import { profileFromEntry } from './logic/profile.js';
 import { SLOTS, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots } from './logic/slots.js';
 import { cleanId, normalize, pickEnum, slugify, uniqueId } from './logic/text.js';
 import { closestEnum } from './logic/enumMatch.js';
 import { updateAutoInjection } from './prompt/injection.js';
+import { buildTrackingRules } from './prompt/instructions.js';
+import { buildCharBlock } from './prompt/sceneText.js';
 import { currentUser, personaData, personaIdentity, personaKey, userIdentity } from './scene/persona.js';
 import { pickRandomName } from './logic/namePool.js';
 import { addTemporaryToScene, addToScene, currentScene, currentRoster, findInstance, markDead, promptScene, removeFromScene, rosterAtMessage, writeCurrentScene } from './scene/roster.js';
@@ -337,50 +341,110 @@ export function exposePublicApi() {
         /** The open chat's instance of an NPC (active or not), or null. */
         getInstance: (ref) => (hasChat() ? findInstance(ref) : null),
         /**
-         * Update an NPC instance's live state (posture, state/mood, feelings, outfit) in this chat without altering
-         * main-chat narration. Persists to the current scene snapshot, redraws the roster, and refreshes prompts.
+         * Apply a tracker-style change entry to an NPC instance in this chat (full parity with main-chat tracker:
+         * posture, state/mood, feelings, outfit/clothing/wear/remove/condition, details (with append/prepend/replace),
+         * description, traits, profile fields, dead, custom fields, and every sister extension's transformEntry +
+         * onTrackerEntry hooks — Relationships, Wardrobe, RPG, etc.) without altering main-chat narration.
          */
-        updateInstanceState(ref, patch) {
-            if (!hasChat() || !patch || typeof patch !== 'object') return false;
+        applyInstanceEntry(ref, rawEntry, { source = 'tracker', text = null } = {}) {
+            if (!hasChat() || !rawEntry || typeof rawEntry !== 'object') return false;
             const scene = cloneScene(currentScene());
             const inst = findInstance(ref, scene);
             if (!inst) return false;
+            const entry = transformEntry({ ...rawEntry, id: inst.id }, { source, messageIndex: (ctx().chat || []).length - 1 });
+            if (!entry) return false;
             const s = settings();
             let changed = false;
-            if (patch.posture !== undefined && patch.posture !== null && String(patch.posture).trim()) {
-                const next = closestEnum(patch.posture, s.postures, inst.posture);
+
+            if (entry.dead === true) {
+                const at = scene.active.indexOf(inst.id);
+                if (at >= 0) scene.active.splice(at, 1);
+                inst.dead = true;
+                changed = true;
+            }
+            if (entry.posture !== undefined && entry.posture !== null && String(entry.posture).trim()) {
+                const next = closestEnum(entry.posture, s.postures, inst.posture);
                 if (next && next !== inst.posture) { inst.posture = next; changed = true; }
             }
-            const rawState = patch.state ?? patch.mood;
+            const rawState = entry.state ?? entry.mood;
             if (rawState !== undefined && rawState !== null && String(rawState).trim()) {
                 const next = closestEnum(rawState, s.states, inst.state);
                 if (next && next !== inst.state) { inst.state = next; changed = true; }
             }
-            const rawFeelings = patch.feelings ?? patch.thoughts;
+            const rawFeelings = entry.feelings ?? entry.thoughts;
             if (rawFeelings !== undefined && rawFeelings !== null && String(rawFeelings).trim()) {
                 const next = String(rawFeelings).trim();
                 if (next !== inst.feelings) { inst.feelings = next; changed = true; }
             }
-            const rawOutfit = patch.outfit ?? patch.clothing ?? patch.wearing;
-            if (rawOutfit !== undefined && rawOutfit !== null) {
-                const norm = normOutfitChange({ outfit: rawOutfit });
+            if (entry.description !== undefined && entry.description !== null && String(entry.description).trim()) {
+                const next = String(entry.description).trim();
+                if (next !== inst.description) { inst.description = next; changed = true; }
+            }
+            if (entry.details !== undefined && entry.details !== null) {
+                const next = applyDetailsOverride(inst.details, entry.details);
+                if (next !== inst.details) { inst.details = next; changed = true; }
+            }
+            if (entry.traits && typeof entry.traits === 'object' && !Array.isArray(entry.traits)) {
+                inst.traits = { ...(inst.traits || {}) };
+                for (const [k, v] of Object.entries(entry.traits)) {
+                    if (v !== undefined && v !== null && String(v).trim()) {
+                        const nv = String(v).trim();
+                        if (inst.traits[k] !== nv) { inst.traits[k] = nv; changed = true; }
+                    }
+                }
+            }
+            const prof = profileFromEntry(entry, {});
+            for (const [k, v] of Object.entries(prof)) {
+                if (v && inst[k] !== v) { inst[k] = v; changed = true; }
+            }
+            // Outfit: accept "outfit", "clothing", "wearing", OR top-level "wear" / "remove" / "condition"
+            const outfitInput = entry.outfit ?? entry.clothing ?? entry.wearing
+                ?? ((entry.wear !== undefined || entry.remove !== undefined || entry.condition !== undefined)
+                    ? { ...(entry.wear !== undefined ? { wear: entry.wear } : {}), ...(entry.remove !== undefined ? { remove: entry.remove } : {}), ...(entry.condition !== undefined ? { condition: entry.condition } : {}) }
+                    : null);
+            if (outfitInput !== undefined && outfitInput !== null) {
+                const norm = normOutfitChange({ outfit: outfitInput });
                 if (norm) {
-                    const cat = outfitCatalog({ source: 'tracker', kind: 'char', id: inst.id, subject: inst }) || {};
-                    const oc = applyOutfitChange(resolveOutfit(inst.outfit), norm, {
+                    const cat = outfitCatalog({ source, kind: 'char', id: inst.id, subject: inst }) || {};
+                    const oc = applyClothing(resolveOutfit(inst.outfit), norm, {
                         conditions: s.conditions,
                         catalog: cat.items || [],
                         strict: !!cat.strict,
+                        loose: true,
                     });
                     inst.outfit = oc.outfit;
                     inst.dressed = true;
                     changed = true;
                 }
             }
+            // Run custom extension fields + every sister extension's onTrackerEntry (Relationships, Wardrobe, RPG, etc.)
+            const extBefore = JSON.stringify(inst.ext || {});
+            const sceneBeforeJson = JSON.stringify(scene.instances);
+            runEntryHooks(
+                { kind: 'char', source, id: inst.id, name: inst.name, entry, isNew: false, instance: inst, scene, text },
+                (extId) => inst.ext?.[extId],
+                (extId, val) => { inst.ext = { ...(inst.ext || {}), [extId]: val }; changed = true; },
+            );
+            if (!changed && (JSON.stringify(inst.ext || {}) !== extBefore || JSON.stringify(scene.instances) !== sceneBeforeJson)) {
+                changed = true;
+            }
             if (!changed) return false;
             writeCurrentScene(scene);
             updateAutoInjection();
             return true;
         },
+        /** Alias for applyInstanceEntry. */
+        updateInstanceState(ref, patch, opts) {
+            return window.NPCBook.applyInstanceEntry(ref, patch, opts);
+        },
+        /** Complete authoritative <char> XML block for an NPC instance (state, feelings, wearing, wardrobe, relationships, all sister extensions). */
+        buildCharContext(ref) {
+            if (!hasChat()) return '';
+            const inst = findInstance(ref);
+            return inst ? buildCharBlock(inst) : '';
+        },
+        /** Tracking rules for NPC Book + all installed sister extensions (pass { excludeExtIds: ['phone'] } from Phone). */
+        buildTrackingRules: (opts) => buildTrackingRules(opts),
         /** Known clothing catalog (wardrobe) for an NPC instance in this chat, or { items: [], strict: false }. */
         getOutfitCatalog(ref) {
             if (!hasChat()) return { items: [], strict: false };

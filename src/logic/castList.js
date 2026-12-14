@@ -73,7 +73,7 @@ const OVERRIDE_FIELDS = {
  * - Object: supports { mode: "append" | "prepend" | "replace", text (or value/content/details), separator? },
  *   as well as shorthands like { append: "..." } / { prepend: "..." }. Omitting mode defaults to replace.
  */
-function applyDetailsOverride(current, value, warnings) {
+export function applyDetailsOverride(current, value, warnings = []) {
     const base = String(current ?? '').trim();
     if (value === null || value === undefined || typeof value !== 'object' || Array.isArray(value)) {
         return String(value ?? '').trim();
