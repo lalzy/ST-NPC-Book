@@ -533,7 +533,8 @@ export function extractJsonKey(text, key) {
             if (prev === ':' || prev === '[') continue; // the object is a value inside other JSON
         } else {
             const lineStart = src.lastIndexOf('\n', keyAt - 1) + 1;
-            if (!/^\s*$/.test(src.slice(lineStart, keyAt))) continue;
+            const before = src.slice(lineStart, keyAt);
+            if (!/^\s*$/.test(before) && !/,\s*$/.test(before)) continue;
         }
         const end = jsonValueEnd(src, valAt);
         if (end < 0) return { found: true, raw: src.slice(valAt), value: undefined, error: `unclosed value for "${key}"`, cleaned: src };
