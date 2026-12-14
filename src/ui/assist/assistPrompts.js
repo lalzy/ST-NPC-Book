@@ -2,7 +2,7 @@
 
 import { allTemplates } from '../../core/libraries.js';
 import { settings } from '../../core/settings.js';
-import { parseLenientJson } from '../../logic/json.js';
+import { parseForgivingJson } from '../../logic/json.js';
 import { pickRandomName } from '../../logic/namePool.js';
 import { renameInText } from '../../logic/rename.js';
 import { normColor, normalize } from '../../logic/text.js';
@@ -12,7 +12,7 @@ import { ASSIST_FIELDS, assist, readCardEditor } from './assistState.js';
 
 export function assistJson(text) {
     const t = String(text ?? '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
-    return parseLenientJson(t);
+    return parseForgivingJson(t);
 }
 
 function cardContextLines(cur) {

@@ -86,6 +86,30 @@ test('extractJsonKey: raw newlines and tabs inside string literals are escaped b
     assert.equal(r.value[0].details.text, 'Line 1.\n</inner-conflict>\n<backstory>\tLine 2.\nLine 3.');
 });
 
+test('extractJsonKey: forgiving parser handles key:value pairs directly inside arrays (e.g. relationships: ["user":{...}])', () => {
+    const msg = `\`\`\`json
+"characters":[
+{"id":"lilyhusband", "in_scene":false, "temporary":{"name":"Johnny", "gender":"male", "age":"36", "height":"180cm", "relationships":["user":{"type":"neighbour"}, "lily":{"type":"spouse", "attitude":"warm"}]}},
+{"id":"user", "posture":"standing"},
+{"id":"lily", "posture":"standing", "relationships":[
+  "user":{"type":"Neighbour", "attitude":"warm"},
+   "lilysdadtemp":{"type":"spouse", "attitude":"warm"}
+]}
+]
+\`\`\``;
+    const r = extractJsonKey(msg, 'characters');
+    assert.equal(r.error, null);
+    assert.equal(r.value.length, 3);
+    assert.deepEqual(r.value[0].temporary.relationships, [
+        { user: { type: 'neighbour' } },
+        { lily: { type: 'spouse', attitude: 'warm' } },
+    ]);
+    assert.deepEqual(r.value[2].relationships, [
+        { user: { type: 'Neighbour', attitude: 'warm' } },
+        { lilysdadtemp: { type: 'spouse', attitude: 'warm' } },
+    ]);
+});
+
 test('extractTracker: one <npcs> block is parsed and removed; text before stays', () => {
     const r = extractTracker('She smiles.\n<npcs>[{"id": "lily", "posture": "sitting"}]</npcs>');
     assert.equal(r.found, true);

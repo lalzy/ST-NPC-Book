@@ -10,7 +10,7 @@ import { allTemplates, anyTemplate, idTaken, isRepeatable, libraryOf } from './c
 import { traitsOf } from './core/lockedTraits.js';
 import { clone, esc, indent, initials, xa, xt, downloadJson } from './core/utils.js';
 import { cloneScene, templateFingerprints } from './logic/instances.js';
-import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseLenientJson } from './logic/json.js';
+import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseForgivingJson } from './logic/json.js';
 import { resolveRef, nameSimilarity } from './logic/matching.js';
 import { applyClothing, exposureSummary, findItem, findItemLoose, makeItem, outfitBySlot, resolveOutfit, wearItem } from './logic/outfit.js';
 import { SLOTS, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots } from './logic/slots.js';
@@ -358,7 +358,7 @@ export function exposePublicApi() {
         openSheet,
         openPersonaCharacter,
         saveSettings: save,
-        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseLenientJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson, uploadImage, readFileAsDataUrl, nameSimilarity },
+        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseForgivingJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson, uploadImage, readFileAsDataUrl, nameSimilarity },
         /** Clothing model shared by the paperdoll, the tracker and sister extensions (items: {id, name, slots, condition?, note?}). */
         clothing: { SLOTS, SLOT_LABEL, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots, findItem, findItemLoose, makeItem, wearItem, outfitBySlot, resolveOutfit, applyClothing, exposureSummary },
         /** NPC Book's UI building blocks, so sister extensions look the same without copying them. */

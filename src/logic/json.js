@@ -175,7 +175,7 @@ export function parseForgivingJson(raw) {
         if (p >= n) return true;
         const next = s[p];
         if (mode === 'arrVal') {
-            if (next === ',' || next === ']') return true;
+            if (next === ',' || next === ']' || next === ':' || next === '=') return true;
             if (sawNewline && (next === '"' || next === '\'' || next === '{' || next === '[' || next === ']')) return true;
             return false;
         }
@@ -308,7 +308,15 @@ export function parseForgivingJson(raw) {
             if (s[i] === ']') { i++; break; }
             if (s[i] === '}') { i++; break; } // mismatched closer
             const before = i;
-            arr.push(readValue('arrVal'));
+            const el = readValue('arrVal');
+            skipWs();
+            if (typeof el === 'string' && el && i < n && (s[i] === ':' || s[i] === '=')) {
+                i++;
+                const val = readValue('arrVal');
+                arr.push({ [el]: val });
+            } else {
+                arr.push(el);
+            }
             if (i === before) i++; // safety advance
             skipWs();
             if (i < n && s[i] === ',') i++;
@@ -532,7 +540,11 @@ export function extractJsonKey(text, key) {
         const raw = src.slice(valAt, end);
         let value;
         let error = null;
-        try { value = JSON.parse(escapeControlCharsInStrings(stripTrailingCommas(raw))); } catch (e) { error = e?.message || String(e); }
+        try {
+            value = JSON.parse(escapeControlCharsInStrings(stripTrailingCommas(raw)));
+        } catch (e) {
+            try { value = parseForgivingJson(raw); } catch { error = e?.message || String(e); }
+        }
 
         // Cut the key out, with one comma next to it, keeping the other keys' layout.
         let cutA = keyAt;

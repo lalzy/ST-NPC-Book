@@ -1,7 +1,7 @@
 // NPC Book — pure logic (no DOM / no SillyTavern imports). Testable in Node.
 // Finds and parses the <npcs> tracker block in a reply.
 
-import { dropEmptyFenceAt, matchBracket, parseLenientJson, runsToEnd, salvageObjects } from './json.js';
+import { dropEmptyFenceAt, matchBracket, parseForgivingJson, parseLenientJson, runsToEnd, salvageObjects } from './json.js';
 
 function toTrackerList(json) {
     if (json && typeof json === 'object' && !Array.isArray(json)) {
@@ -72,7 +72,12 @@ export function extractTracker(text) {
         if (!rescue) return null;
         const salvaged = salvageObjects(raw);
         const rescued = salvaged.flatMap(o => toTrackerList(o));
-        return rescued.length ? { found: true, json: rescued, raw, cleaned, removed, error: null, truncated, skipped: salvaged.skipped, repaired: salvaged.repaired } : null;
+        if (rescued.length) return { found: true, json: rescued, raw, cleaned, removed, error: null, truncated, skipped: salvaged.skipped, repaired: salvaged.repaired };
+        try {
+            const json = toTrackerList(parseForgivingJson(raw));
+            if (Array.isArray(json) && json.length) return { found: true, json, raw, cleaned, removed, error: null, truncated, repaired: 1 };
+        } catch { /* unreadable */ }
+        return null;
     };
     // 1) A complete, valid <npcs> block (last one first); this also reads wrapper objects with several lists.
     const closed = [...src.matchAll(/<npcs\b[^>]*>([\s\S]*?)<\/npcs>/gi)].map(x => x[1]).reverse();

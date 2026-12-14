@@ -192,8 +192,15 @@ Every entry needs an `id`. Every other field is optional, and a field you leave 
 Any other field shows an "unknown field" warning, unless a sister extension claims it (for example `occupation` with the Occupation extension, or `relationships` with the Relationships extension, which can also name temporary characters from the same block).
 
 #### Temporary character fields
-
-The same fields as an NPC card (and an exported NPC). Only `name` is required.
+The same fields as an NPC card (and an exported NPC). Only `name` is required. Created by adding "temporary":{fields}   in the character's definition.
+Example:
+````
+```json
+"characters":[
+{"id":"someguy", "temporary":{"name":"some guy"}}
+]
+```
+````
 
 | Field | Value | What it does |
 |---|---|---|
