@@ -3,6 +3,7 @@
 import { getUserAvatar } from '../../../../personas.js';
 import { SLOT_LABEL } from './constants.js';
 import { ctx, hasChat } from './core/context.js';
+import { outfitCatalog } from './core/extHooks.js';
 import { extensions } from './core/runtime.js';
 import { lib, save, settings } from './core/settings.js';
 import { customFields, customSections, fieldKey, fieldValue, sourceValue } from './core/fields.js';
@@ -12,7 +13,7 @@ import { clone, esc, indent, initials, xa, xt, downloadJson } from './core/utils
 import { cloneScene, templateFingerprints } from './logic/instances.js';
 import { dropEmptyFenceAt, dropEmptyFences, extractJsonKey, parseForgivingJson } from './logic/json.js';
 import { resolveRef, nameSimilarity } from './logic/matching.js';
-import { applyClothing, exposureSummary, findItem, findItemLoose, makeItem, outfitBySlot, resolveOutfit, wearItem } from './logic/outfit.js';
+import { applyClothing, applyOutfitChange, exposureSummary, findItem, findItemLoose, makeItem, normOutfitChange, outfitBySlot, resolveOutfit, wearItem } from './logic/outfit.js';
 import { SLOTS, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots } from './logic/slots.js';
 import { cleanId, normalize, pickEnum, slugify, uniqueId } from './logic/text.js';
 import { closestEnum } from './logic/enumMatch.js';
@@ -335,6 +336,59 @@ export function exposePublicApi() {
         getRosterAt: (idx) => (hasChat() ? rosterAtMessage(Number(idx)) : []).map(i => ({ id: i.id, name: i.name ?? i.id, instance: i })),
         /** The open chat's instance of an NPC (active or not), or null. */
         getInstance: (ref) => (hasChat() ? findInstance(ref) : null),
+        /**
+         * Update an NPC instance's live state (posture, state/mood, feelings, outfit) in this chat without altering
+         * main-chat narration. Persists to the current scene snapshot, redraws the roster, and refreshes prompts.
+         */
+        updateInstanceState(ref, patch) {
+            if (!hasChat() || !patch || typeof patch !== 'object') return false;
+            const scene = cloneScene(currentScene());
+            const inst = findInstance(ref, scene);
+            if (!inst) return false;
+            const s = settings();
+            let changed = false;
+            if (patch.posture !== undefined && patch.posture !== null && String(patch.posture).trim()) {
+                const next = closestEnum(patch.posture, s.postures, inst.posture);
+                if (next && next !== inst.posture) { inst.posture = next; changed = true; }
+            }
+            const rawState = patch.state ?? patch.mood;
+            if (rawState !== undefined && rawState !== null && String(rawState).trim()) {
+                const next = closestEnum(rawState, s.states, inst.state);
+                if (next && next !== inst.state) { inst.state = next; changed = true; }
+            }
+            const rawFeelings = patch.feelings ?? patch.thoughts;
+            if (rawFeelings !== undefined && rawFeelings !== null && String(rawFeelings).trim()) {
+                const next = String(rawFeelings).trim();
+                if (next !== inst.feelings) { inst.feelings = next; changed = true; }
+            }
+            const rawOutfit = patch.outfit ?? patch.clothing ?? patch.wearing;
+            if (rawOutfit !== undefined && rawOutfit !== null) {
+                const norm = normOutfitChange({ outfit: rawOutfit });
+                if (norm) {
+                    const cat = outfitCatalog({ source: 'tracker', kind: 'char', id: inst.id, subject: inst }) || {};
+                    const oc = applyOutfitChange(resolveOutfit(inst.outfit), norm, {
+                        conditions: s.conditions,
+                        catalog: cat.items || [],
+                        strict: !!cat.strict,
+                    });
+                    inst.outfit = oc.outfit;
+                    inst.dressed = true;
+                    changed = true;
+                }
+            }
+            if (!changed) return false;
+            writeCurrentScene(scene);
+            updateAutoInjection();
+            return true;
+        },
+        /** Known clothing catalog (wardrobe) for an NPC instance in this chat, or { items: [], strict: false }. */
+        getOutfitCatalog(ref) {
+            if (!hasChat()) return { items: [], strict: false };
+            const inst = findInstance(ref);
+            if (!inst) return { items: [], strict: false };
+            const cat = outfitCatalog({ source: 'tracker', kind: 'char', id: inst.id, subject: inst }) || {};
+            return { items: clone(cat.items || []), strict: !!cat.strict };
+        },
         /** Resolve an id or name (as written by the LLM in <npc id="…">): this chat's instance first, then the library. */
         resolveNpc: (ref) => (hasChat() ? findInstance(ref)?.id : null) ?? resolveRef(ref, allTemplates()),
         /** This chat's user state (posture, outfit, and `ext` once an extension wrote per-chat user data), or null. */
