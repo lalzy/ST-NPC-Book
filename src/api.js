@@ -102,8 +102,11 @@ import { deleteFile, uploadFile } from './files/serverFiles.js';
  *     blocks, in order, for sister extensions that read replies (NPC Book - TTS).
  *  36 added util.uploadFile(blob, name, ext) -> Promise<path> and util.deleteFile(path): sister extensions keep files
  *     (TTS audio) on the server under the user's files, as util.uploadImage keeps pictures.
+ *  37 fields and sections (API 12 / 13) are also drawn on a chat NPC's own card (the Card button of its scene-bar
+ *     popover), in the same format as the NPC Library card, read from and saved to the instance's ext data.
+ *     Before, that card showed only NPC Book's built-in fields.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 36;
+export const API_VERSION = 37;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {

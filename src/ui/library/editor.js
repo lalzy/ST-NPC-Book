@@ -1,6 +1,6 @@
 // NPC card editor in the Library window: render, bind and save.
 
-import { arrangeFields, bindFieldPickers, customFields, customSections, fieldInputHtml, fieldValue, readFieldInputs } from '../../core/fields.js';
+import { bindFieldPickers, readFieldInputs } from '../../core/fields.js';
 import { HEX_RE } from '../../constants.js';
 import { ctx, hasChat } from '../../core/context.js';
 import { allFolders, normFolder, registerFolder } from '../../core/folders.js';
@@ -13,7 +13,6 @@ import { lockedTraits } from '../../core/lockedTraits.js';
 import { clone, esc } from '../../core/utils.js';
 import { cropImageUrl, readFileAsDataUrl, uploadPortrait } from '../../images/imageTools.js';
 import { startingOutfit } from '../../logic/outfit.js';
-import { defaultPronouns } from '../../logic/profile.js';
 import { ID_PATTERN, uniqueId } from '../../logic/text.js';
 import { ensurePortrait } from '../../portraits/portraitQueue.js';
 import { addToScene, currentRoster, removeFromScene } from '../../scene/roster.js';
@@ -30,6 +29,7 @@ import { renderLibraryList } from './libraryList.js';
 import { openLibrary } from './modal.js';
 import { openPortraitMenu, openServerImagePicker } from './portraitPicker.js';
 import { libState } from './state.js';
+import { bindPronounAuto, cardSectionsHtml, readSectionInputs, refreshDerived, withFieldsHtml } from '../cardSections.js';
 
 export function selectTemplate(id, isNew = false, tab = 'card', draft = null) {
     // a new NPC by hand: an extension may forbid it for now (API 23, newNpcBlocked)
@@ -55,7 +55,7 @@ export function selectTemplate(id, isNew = false, tab = 'card', draft = null) {
     libState.draftDialogue = clone(t.dialogue || []);
     const extTabs = [...extensions.values()].filter(x => x.cardTab);
     // Sister extensions' fields (API 12) are placed among each section's own fields, at their before/after anchors.
-    const withFields = (items, place) => arrangeFields(items, customFields(place), f => ({ key: f.prompt, html: fieldInputHtml(f, fieldValue(t, f, libState.draftExt)) })).map(x => x.html).join('');
+    const withFields = (items, place) => withFieldsHtml(items, place, t, libState.draftExt);
     const rootHtml = withFields([
         { key: 'id', html: `<label>ID ${isNew ? '<small class="npcb-dim">(unique, cannot be changed later)</small>' : '<small class="npcb-dim">(locked)</small>'}
             <input class="text_pole npcb-ed-id" value="${esc(t.id)}" ${isNew ? '' : 'disabled'} placeholder="auto from name"></label>` },
@@ -69,27 +69,7 @@ export function selectTemplate(id, isNew = false, tab = 'card', draft = null) {
               <span class="npcb-color-preview" style="color:${HEX_RE.test(t.color || '') ? t.color : 'inherit'}">"Sample line."</span>
             </div></label>` },
     ], 'root');
-    const identityHtml = withFields(traitKeys.map(k => ({ key: k, html: traitInputHtml('npcb-ed-trait', k, t.traits?.[k], locked) })), 'identity');
-    const profileHtml = withFields([
-        { key: 'height', html: `<label>Height<input class="text_pole npcb-ed-height" value="${esc(t.height ?? '')}" placeholder="e.g. 170 cm, tall"></label>` },
-        { key: 'pronouns', html: `<label>Pronouns<input class="text_pole npcb-ed-pronouns" value="${esc(String(t.pronouns ?? '').trim() || defaultPronouns(t.traits?.gender))}" data-auto="${String(t.pronouns ?? '').trim() ? '0' : '1'}" placeholder="he/him, she/her, they/them"></label>` },
-        { key: 'sexuality', html: `<label>Sexuality<input class="text_pole npcb-ed-sexuality" value="${esc(t.sexuality ?? '')}" placeholder="e.g. heterosexual, bisexual, gay, asexual"></label>` },
-        { key: 'sexualExperience', html: `<label>Sexual experience<input class="text_pole npcb-ed-sexexp" value="${esc(t.sexualExperience ?? '')}" placeholder="e.g. virgin, experienced"></label>` },
-    ], 'profile');
-    // Identity, Profile, then sister extensions' sections (API 13) at their before/after anchors.
-    const sectionsHtml = arrangeFields([
-        { key: 'identity', html: `<div class="npcb-ed-traits">
-        <div><b>Identity</b> <small class="npcb-dim">(used to tell same-name characters apart; empty fields fall back to searching the Details text)</small></div>
-        ${identityHtml}
-      </div>` },
-        { key: 'profile', html: `<div class="npcb-ed-traits npcb-ed-profile">
-        <div><b>Profile</b> <small class="npcb-dim">(sent to the LLM; not used for matching)</small></div>
-        ${profileHtml}
-      </div>` },
-    ], customSections(), sec => ({ key: sec.id, html: `<div class="npcb-ed-traits npcb-ed-section" data-section="${esc(sec.id)}">
-        <div><b>${esc(sec.label)}</b>${sec.hint ? ` <small class="npcb-dim">(${esc(sec.hint)})</small>` : ''}</div>
-        ${withFields([], sec.id)}
-      </div>` })).map(x => x.html).join('\n      ');
+    const sectionsHtml = cardSectionsHtml({ card: t, ext: libState.draftExt, traitKeys, locked, cls: 'npcb-ed' });
     ed.html(`
       <div class="npcb-tabs"><div class="npcb-tab ${tab === 'card' ? 'active' : ''}" data-tab="card">Card</div>${tabHeadHtml('outfit', { label: 'Outfit', icon: 'fa-shirt', iconOnly: true, active: tab === 'outfit' })}${extTabs.map(x => tabHeadHtml(`ext:${x.id}`, { label: x.cardTab.label || x.id, icon: x.cardTab.icon, iconOnly: !!x.cardTab.iconOnly, active: tab === `ext:${x.id}` })).join('')}</div>
       <div class="npcb-tabpane" data-pane="card" ${tab === 'card' ? '' : 'style="display:none"'}>
@@ -201,11 +181,7 @@ export function selectTemplate(id, isNew = false, tab = 'card', draft = null) {
         else if (!v) ed.find('.npcb-color-preview').css('color', 'inherit');
     });
     // Pronouns follow the gender field (male → he/him, female → she/her) until edited by hand.
-    ed.on('input.npcb', '.npcb-ed-pronouns', (e) => { e.target.dataset.auto = '0'; });
-    ed.on('input.npcb', '.npcb-ed-trait[data-key="gender"]', (e) => {
-        const p = ed.find('.npcb-ed-pronouns');
-        if (p.attr('data-auto') !== '0') p.val(defaultPronouns(e.target.value));
-    });
+    bindPronounAuto(ed, 'npcb-ed', '.npcb');
     // Derived fields (API 13) follow their source while it is edited.
     ed.on('input.npcb change.npcb', '.npcb-tabpane[data-pane="card"] input', () => refreshDerivedFields(ed, t));
     bindFieldPickers(ed.find('.npcb-tabpane[data-pane="card"]'), () => editorCard(ed, t)); // picked fields (API 35)
@@ -236,32 +212,19 @@ export function selectTemplate(id, isNew = false, tab = 'card', draft = null) {
 
 /** The card as the editor shows it now (unsaved), for working out derived fields. */
 function editorCard(ed, t) {
-    const traits = {};
-    ed.find('.npcb-ed-trait').each((_, el) => { traits[$(el).data('key')] = String($(el).val() ?? '').trim(); });
-    Object.assign(traits, lockedTraits({ ...t, traits }, 'template', libState.draftExt));
     const ext = clone(libState.draftExt || {});
     readFieldInputs(ed.find('.npcb-tabpane[data-pane="card"]'), ext);
     return {
-        ...t, traits, ext,
+        ...t, ext,
+        ...readSectionInputs(sel => ed.find(sel), 'npcb-ed', t, 'template', libState.draftExt),
         id: String(ed.find('.npcb-ed-id').val() ?? t.id ?? '').trim(),
         name: String(ed.find('.npcb-ed-name').val() ?? '').trim(),
-        height: String(ed.find('.npcb-ed-height').val() ?? '').trim(),
-        pronouns: String(ed.find('.npcb-ed-pronouns').val() ?? '').trim(),
-        sexuality: String(ed.find('.npcb-ed-sexuality').val() ?? '').trim(),
-        sexualExperience: String(ed.find('.npcb-ed-sexexp').val() ?? '').trim(),
     };
 }
 
 /** Update every derived field's read-only box from the editor's current values. */
 function refreshDerivedFields(ed, t) {
-    const boxes = ed.find('.npcb-ed-derived');
-    if (!boxes.length) return;
-    const card = editorCard(ed, t);
-    const fields = customFields();
-    boxes.each((_, el) => {
-        const f = fields.find(x => x.extId === el.dataset.ext && x.key === el.dataset.key);
-        if (f) $(el).val(String(fieldValue(card, f) ?? ''));
-    });
+    if (ed.find('.npcb-ed-derived').length) refreshDerived(ed, editorCard(ed, t));
 }
 
 async function saveTemplateFromEditor(t, isNew) {
@@ -280,9 +243,7 @@ async function saveTemplateFromEditor(t, isNew) {
     if (color && !HEX_RE.test(color)) { toastr.warning('Dialogue color must look like #RRGGBB (or be empty).', 'NPC Book'); return; }
     // Sister extensions' fields (API 12) are stored in their extension's data on the card.
     readFieldInputs(ed.find('.npcb-tabpane[data-pane="card"]'), libState.draftExt);
-    const traits = {};
-    ed.find('.npcb-ed-trait').each((_, el) => { traits[$(el).data('key')] = String($(el).val() ?? '').trim(); });
-    Object.assign(traits, lockedTraits({ ...t, traits }, 'template', libState.draftExt));
+    const sections = readSectionInputs(sel => ed.find(sel), 'npcb-ed', t, 'template', libState.draftExt);
     let portrait = t.portrait || '';
     if (libState.draftPortrait === '') portrait = '';
     else if (libState.draftPortrait && !String(libState.draftPortrait).startsWith('data:')) portrait = libState.draftPortrait;
@@ -295,11 +256,7 @@ async function saveTemplateFromEditor(t, isNew) {
         folder: normFolder(ed.find('.npcb-ed-folder').val()),
         description: String(ed.find('.npcb-ed-desc').val() ?? ''),
         details: String(ed.find('.npcb-ed-details').val() ?? ''),
-        traits,
-        height: String(ed.find('.npcb-ed-height').val() ?? '').trim(),
-        pronouns: String(ed.find('.npcb-ed-pronouns').val() ?? '').trim(),
-        sexuality: String(ed.find('.npcb-ed-sexuality').val() ?? '').trim(),
-        sexualExperience: String(ed.find('.npcb-ed-sexexp').val() ?? '').trim(),
+        ...sections,
         color: color.toLowerCase(),
         outfit: clone(libState.draftOutfit || []),
         dialogue: libState.draftDialogue.filter(d => String(d.text ?? '').trim()).map(d => ({ kind: d.kind || 'always', value: String(d.value ?? '').trim(), text: String(d.text).trim() })),

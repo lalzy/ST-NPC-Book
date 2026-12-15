@@ -1,4 +1,6 @@
 // Popup with the card fields of one NPC instance of the open chat (its own copy of the template). Save writes to the instance only.
+// It mirrors the template card's format (cardSections.js): Identity, Profile and every sister extension's fields and
+// sections (API 12 / 13, drawn here since API 37), read from and saved to this instance's own data.
 
 import { HEX_RE } from '../../constants.js';
 import { ctx, hasChat } from '../../core/context.js';
@@ -8,8 +10,9 @@ import { cloneScene } from '../../logic/instances.js';
 import { currentScene, writeCurrentScene } from '../../scene/roster.js';
 import { decorateAll } from '../../speakers/decorate.js';
 import { lockedTraits } from '../../core/lockedTraits.js';
+import { bindFieldPickers, readFieldInputs } from '../../core/fields.js';
 import { avatarHtml } from '../avatar.js';
-import { traitInputHtml } from '../traitInput.js';
+import { bindPronounAuto, cardSectionsHtml, readSectionInputs, refreshDerived, withFieldsHtml } from '../cardSections.js';
 import { mountDialogueExamples } from '../library/dialogueExamples.js';
 
 export async function openInstanceCard(id) {
@@ -24,8 +27,10 @@ export async function openInstanceCard(id) {
     const box = $(`<div class="npcb-ext-popup npcb-inst-card">
         <div class="npcb-inst-head">${avatarHtml(inst, inst.name, 'npcb-ava-md')}<div><b>${esc(inst.name)}</b><br><small class="npcb-dim">${esc(inst.id)} · card · this chat</small></div></div>
         <small class="npcb-dim">This chat's own copy of the card. Changes here never touch the template in the NPC Library.</small>
-        <label>Name<input class="text_pole npcb-ic-name" value="${esc(inst.name ?? '')}"></label>
-        <label>Dialogue color <small class="npcb-dim">(#RRGGBB, empty = none)</small><input class="text_pole npcb-ic-color" value="${esc(inst.color || '')}"></label>
+        ${withFieldsHtml([
+        { key: 'name', html: `<label>Name<input class="text_pole npcb-ic-name" value="${esc(inst.name ?? '')}"></label>` },
+        { key: 'color', html: `<label>Dialogue color <small class="npcb-dim">(#RRGGBB, empty = none)</small><input class="text_pole npcb-ic-color" value="${esc(inst.color || '')}"></label>` },
+    ], 'root', inst)}
         <label>Description <small class="npcb-dim">(only you see this — never sent to the LLM)</small>
             <textarea class="text_pole npcb-ic-desc" rows="3">${esc(inst.description ?? '')}</textarea></label>
         <label>Details <small class="npcb-dim">(sent to the LLM while this NPC is in the scene)</small>
@@ -34,19 +39,18 @@ export async function openInstanceCard(id) {
             <div><b>Dialogue examples</b> <small class="npcb-dim">(sent to the LLM; mood examples only while this NPC is in that mood)</small></div>
             <div class="npcb-dx-host"></div>
         </div>
-        <div class="npcb-ed-traits">
-            <div><b>Identity</b></div>
-            ${traitKeys.map(k => traitInputHtml('npcb-ic-trait', k, inst.traits?.[k], locked)).join('')}
-        </div>
-        <div class="npcb-ed-traits npcb-ed-profile">
-            <div><b>Profile</b></div>
-            <label>Height<input class="text_pole npcb-ic-height" value="${esc(inst.height ?? '')}"></label>
-            <label>Pronouns<input class="text_pole npcb-ic-pronouns" value="${esc(inst.pronouns ?? '')}"></label>
-            <label>Sexuality<input class="text_pole npcb-ic-sexuality" value="${esc(inst.sexuality ?? '')}"></label>
-            <label>Sexual experience<input class="text_pole npcb-ic-sexexp" value="${esc(inst.sexualExperience ?? '')}"></label>
-        </div>
+        ${cardSectionsHtml({ card: inst, traitKeys, locked, cls: 'npcb-ic' })}
     </div>`);
     mountDialogueExamples(box.find('.npcb-dx-host'), dialogue);
+    // The card as its inputs hold it now (for derived and picked fields, API 13 / 35).
+    const cardNow = (base) => {
+        const ext = clone(base.ext || {});
+        readFieldInputs(box, ext);
+        return { ...base, ext, ...readSectionInputs(sel => box.find(sel), 'npcb-ic', base, 'instance', ext) };
+    };
+    bindPronounAuto(box, 'npcb-ic');
+    bindFieldPickers(box, () => cardNow(inst));
+    box.on('input change', 'input, select', () => refreshDerived(box, cardNow(inst)));
     const ok = await c.callGenericPopup(box, c.POPUP_TYPE.CONFIRM, '', { wide: true, large: true, allowVerticalScrolling: true, okButton: 'Save', cancelButton: 'Cancel' });
     if (!ok) return;
     let color = String(box.find('.npcb-ic-color').val() ?? '').trim();
@@ -55,20 +59,19 @@ export async function openInstanceCard(id) {
     const scene = cloneScene(currentScene());
     const target = scene.instances[id];
     if (!target) return;
-    const traits = {};
-    box.find('.npcb-ic-trait').each((_, el) => { traits[$(el).data('key')] = String($(el).val() ?? '').trim(); });
-    Object.assign(traits, lockedTraits({ ...target, traits }, 'instance'));
+    const now = cardNow(target);
     Object.assign(target, {
         name: String(box.find('.npcb-ic-name').val() ?? '').trim() || target.name,
         color: color.toLowerCase(),
         description: String(box.find('.npcb-ic-desc').val() ?? ''),
         details: String(box.find('.npcb-ic-details').val() ?? ''),
         dialogue: dialogue.filter(d => String(d.text ?? '').trim()).map(d => ({ kind: d.kind || 'always', value: String(d.value ?? '').trim(), text: String(d.text).trim() })),
-        traits,
-        height: String(box.find('.npcb-ic-height').val() ?? '').trim(),
-        pronouns: String(box.find('.npcb-ic-pronouns').val() ?? '').trim(),
-        sexuality: String(box.find('.npcb-ic-sexuality').val() ?? '').trim(),
-        sexualExperience: String(box.find('.npcb-ic-sexexp').val() ?? '').trim(),
+        traits: now.traits,
+        height: now.height,
+        pronouns: now.pronouns,
+        sexuality: now.sexuality,
+        sexualExperience: now.sexualExperience,
+        ext: now.ext,
     });
     writeCurrentScene(scene);
     decorateAll();

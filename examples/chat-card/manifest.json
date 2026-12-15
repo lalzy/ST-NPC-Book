@@ -1,0 +1,11 @@
+{
+    "display_name": "NPC Book — 9. Fields on the chat Card (example)",
+    "loading_order": 110,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "author": "NPC Book example",
+    "version": "0.0.1",
+    "homePage": "",
+    "auto_update": false
+}

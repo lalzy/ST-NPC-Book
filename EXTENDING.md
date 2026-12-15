@@ -15,6 +15,7 @@ NPC Book's own **Wardrobe** and **Relationships** features are sister extensions
 | [`examples/01-identity-field`](examples/01-identity-field/index.js) | Adds one field ("Occupation") to every card's Identity section with `fields` (API 12). |
 | [`examples/07-biography-section`](examples/07-biography-section/index.js) | A new card section, Biography, with Goals, Likes and Fears (`sections`, API 13). |
 | [`examples/08-field-dependency`](examples/08-field-dependency/index.js) | Primary hormone worked out from gender (`dependsOn` + `derive`, API 13). |
+| [`examples/chat-card`](examples/chat-card/index.js) | One field shown on both the NPC Library card and a chat NPC's own **Card** (API 37). |
 | [`examples/02-tab-and-button`](examples/02-tab-and-button/index.js) | A new card tab (`cardTab`) and a new scene-bar button (`sceneButton`). |
 | [`examples/03-restyle`](examples/03-restyle/index.js) | Changes how the scene bar looks with `ui.injectStyle`. |
 | [`examples/06-key-phrase`](examples/06-key-phrase/index.js) | A key phrase in your or the AI's message runs a function (`npcbook:message`, `removeFromScene`). |
@@ -104,7 +105,7 @@ Icons default to `fa-table-list` (sheets) and `fa-puzzle-piece` (scene buttons).
 
 ### Fields: values in the card's own sections (API 12)
 
-`fields` adds values to every NPC card that sit among NPC Book's own fields instead of on a tab. NPC Book draws them in the card editor, sends them in `{{npcScene}}`, asks the AI for them and stores what it writes back. No other hook is needed.
+`fields` adds values to every NPC card that sit among NPC Book's own fields instead of on a tab. NPC Book draws them in the card editor (the NPC Library card) and, since API 37, on a chat NPC's own card too (the **Card** button of its scene-bar popover: this chat's copy, saved to the instance's `ext`), in the same place and format. It sends them in `{{npcScene}}`, asks the AI for them and stores what it writes back. Sections (`sections`, API 13) are drawn on both cards the same way. No other hook is needed. See [`examples/chat-card`](examples/chat-card/index.js).
 
 ```js
 api.registerExtension({
@@ -337,3 +338,4 @@ api.registerExtension({
 | 34 | `createTemporary(def, { active?, type? })`: a temporary character (chat only, from a JSON card definition, `instance.temporary`). Greetings: a cast entry's `"temporary": { card }`, `"in_scene": false` for NPCs (in the chat, not in the scene) and `"type"`. A greeting's cast entries reach `onTrackerEntry` with `scene`, once every character of the block is in it (so a relationship can name a temporary character listed later). Main cast and support (`instance.cast`): a greeting's cast is `'main'` unless `"type": "support"`; every other character is support. Known NPCs lists only the main cast, as `NPC: ID: …, Name: …, Role: …`. A character out of the scene (main or support, not dead) whose name or role is in the last 4 messages gets its full `<char>` block (your `sceneXml` included) under `<mentioned_characters>` in `{{npcScene}}`. |
 | 35 | Fields: `llm: false` (the card's own, never sent to or read from the AI) and `pick` / `display` / `pickIcon` (chosen with a button, e.g. from a library, not typed). `getSpeakerParts(text)`: a reply split into narration and speaker blocks, in order. |
 | 36 | `util.uploadFile(blob, name, ext)` → `Promise<path>` and `util.deleteFile(path)`: keep files (e.g. TTS audio) on the server under the user's files, as `util.uploadImage` keeps pictures. |
+| 37 | `fields` and `sections` are also drawn on a chat NPC's own card (the scene-bar popover's **Card** button), in the same format as the NPC Library card, read from and saved to that instance's `ext`. Before, that card showed only NPC Book's built-in fields. No change for extensions: fields already registered appear there. |
