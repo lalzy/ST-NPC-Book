@@ -42,6 +42,7 @@ import { bindTabs } from './ui/tabs.js';
 import { playCutscene } from './ui/cutscene.js';
 import { readFileAsDataUrl, uploadImage } from './images/imageTools.js';
 import { deleteFile, uploadFile } from './files/serverFiles.js';
+import { traitValue } from './logic/traitValue.js';
 
 /** API version. 6 added: onTrackerEntry, transformEntry, entryKeys, placeholders, transformInstructions, transformScene,
  *  unregisterExtension, getExtData, setExtData, getUser, refreshPrompts. 7 added: outfitCatalog, onInstanceCreate,
@@ -105,8 +106,10 @@ import { deleteFile, uploadFile } from './files/serverFiles.js';
  *  37 fields and sections (API 12 / 13) are also drawn on a chat NPC's own card (the Card button of its scene-bar
  *     popover), in the same format as the NPC Library card, read from and saved to the instance's ext data.
  *     Before, that card showed only NPC Book's built-in fields.
+ *  38 the "age" Identity trait is a whole number of years, stored as its digits ("24"; an ageless being "99999"). The
+ *     card input takes only a whole number; any other value (typed, from the LLM or an import) is not stored.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 37;
+export const API_VERSION = 38;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -397,8 +400,8 @@ export function exposePublicApi() {
             if (entry.traits && typeof entry.traits === 'object' && !Array.isArray(entry.traits)) {
                 inst.traits = { ...(inst.traits || {}) };
                 for (const [k, v] of Object.entries(entry.traits)) {
-                    if (v !== undefined && v !== null && String(v).trim()) {
-                        const nv = String(v).trim();
+                    if (traitValue(k, v)) {
+                        const nv = traitValue(k, v);
                         if (inst.traits[k] !== nv) { inst.traits[k] = nv; changed = true; }
                     }
                 }

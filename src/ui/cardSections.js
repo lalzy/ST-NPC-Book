@@ -8,6 +8,7 @@ import { lockedTraits } from '../core/lockedTraits.js';
 import { esc } from '../core/utils.js';
 import { defaultPronouns } from '../logic/profile.js';
 import { traitInputHtml } from './traitInput.js';
+import { traitValue } from '../logic/traitValue.js';
 
 /** Items of one place ('root', 'identity', 'profile' or a section id) with that place's extension fields arranged in. */
 export function withFieldsHtml(items, place, card, ext = card?.ext) {
@@ -50,7 +51,7 @@ export function cardSectionsHtml({ card, ext = card?.ext, traitKeys, locked = {}
  */
 export function readSectionInputs(find, cls, card, scope, ext = card?.ext) {
     const traits = {};
-    find(`.${cls}-trait`).each((_, el) => { traits[$(el).data('key')] = String($(el).val() ?? '').trim(); });
+    find(`.${cls}-trait`).each((_, el) => { traits[$(el).data('key')] = traitValue($(el).data('key'), $(el).val()); });
     Object.assign(traits, lockedTraits({ ...card, traits }, scope, ext));
     const val = (sel) => String(find(`.${cls}-${sel}`).val() ?? '').trim();
     return { traits, height: val('height'), pronouns: val('pronouns'), sexuality: val('sexuality'), sexualExperience: val('sexexp') };

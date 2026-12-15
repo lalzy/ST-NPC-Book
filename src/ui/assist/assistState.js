@@ -1,5 +1,7 @@
 // LLM assist panel state and readers of the card editor.
 
+import { traitValue } from '../../logic/traitValue.js';
+
 export const ASSIST_FIELDS = [
     { key: 'name', label: 'Name', sel: '.npcb-ed-name', hint: 'the character\'s name' },
     { key: 'description', label: 'Description', sel: '.npcb-ed-desc', hint: 'one line, for the user\'s own reference' },
@@ -26,7 +28,7 @@ export function readCardEditor() {
     const ed = libEd();
     const v = (sel) => String(ed.find(sel).val() ?? '').trim();
     const identity = {};
-    ed.find('.npcb-ed-trait').each((_, el) => { identity[$(el).data('key')] = String($(el).val() ?? '').trim(); });
+    ed.find('.npcb-ed-trait').each((_, el) => { identity[$(el).data('key')] = traitValue($(el).data('key'), $(el).val()); });
     return {
         name: v('.npcb-ed-name'), description: v('.npcb-ed-desc'), details: v('.npcb-ed-details'), identity,
         height: v('.npcb-ed-height'), pronouns: v('.npcb-ed-pronouns'), sexuality: v('.npcb-ed-sexuality'),

@@ -86,7 +86,7 @@ export const DEFAULT_ST_IMPORT_PROMPT = `Convert the SillyTavern character card 
 RULES:
 1. Dedicated fields — EXTRACT AND INFER actively:
    - "name": character's display name.
-   - "traits": fill EVERY Identity key ([[TRAIT_KEYS]]). Use both explicit facts AND clear implications from pronouns, appearance, dialogue, or role (e.g. "she/her" or "sundress" -> gender: "female"; "guardian of the forest" -> role: "forest guardian"; magical/ethereal being -> race: "forest spirit", or "human" if nothing non-human is implied). Only leave "" when there is truly zero clue.
+   - "traits": fill EVERY Identity key ([[TRAIT_KEYS]]). Use both explicit facts AND clear implications from pronouns, appearance, dialogue, or role (e.g. "she/her" or "sundress" -> gender: "female"; "guardian of the forest" -> role: "forest guardian"; magical/ethereal being -> race: "forest spirit", or "human" if nothing non-human is implied). Only leave "" when there is truly zero clue. "age" is a whole number of years (e.g. 24; an ageless or ancient being: 99999), never words.
    - Profile fields: "height", "pronouns", "sexuality", "sexual_experience". Infer pronouns from how the card refers to them (e.g. "she/her"), height from stature cues if present, and leave "" only when genuinely unstated/unimplied.
    - "description": one short summary sentence for the user's library list only (never sent to the LLM in chat).
 2. "outfit": extract every worn clothing item, footwear, armor, or accessory into [{"name": "...", "slots": ["..."]}].
@@ -143,7 +143,7 @@ export const COLOR_PALETTE = ['#e6a0c4', '#8ecae6', '#f4a261', '#90be6d', '#c77d
 export const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 /** Concrete example values for the tracking prompt (smaller models copy "..." literally). */
-export const TRAIT_SAMPLES = { race: 'human', species: 'human', age: '41', gender: 'female', sex: 'female', role: 'herbalist', job: 'herbalist', occupation: 'herbalist', class: 'commoner' };
+export const TRAIT_SAMPLES = { race: 'human', species: 'human', age: 41, gender: 'female', sex: 'female', role: 'herbalist', job: 'herbalist', occupation: 'herbalist', class: 'commoner' };
 
 export const DEFAULT_USER_RULE = `- When [[USER]]'s posture or clothing changes, add {"id": "user"} with only what changed ("posture" from the list above, "outfit" as for everyone else). Never give [[USER]] a state or feelings.`;
 

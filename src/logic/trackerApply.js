@@ -9,6 +9,7 @@ import { PROFILE_TRAIT_KEYS, profileFromEntry } from './profile.js';
 import { renameInText } from './rename.js';
 import { cleanId, normalize, uniqueId } from './text.js';
 import { closestEnum } from './enumMatch.js';
+import { traitValue } from './traitValue.js';
 
 /** The placeholder id the LLM gives a new character ("to_be_allocated", "to_be_allocated_2", …): replaced with the real id. */
 export function isTempId(id) { return /^to_be_allocated(?:[_-]?\d+)?$/.test(String(id ?? '').trim().toLowerCase()); }
@@ -135,7 +136,7 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
             for (const [k, v] of Object.entries(entry.traits || {})) {
                 const key = normalize(k).replace(/\s+/g, '_');
                 if (PROFILE_TRAIT_KEYS.has(key)) continue; // stored as card fields, not identity traits
-                traits[key] = String(v ?? '');
+                traits[key] = traitValue(key, v);
             }
             const profile = profileFromEntry(entry);
             const picked = typeof pickName === 'function' ? String(pickName(entry, { traits, profile, index: i }) ?? '').trim() : '';

@@ -86,7 +86,7 @@ export function buildInstructionText() {
         .replaceAll('[[POSTURES]]', s.postures.join(', '))
         .replaceAll('[[STATES]]', s.states.join(', '))
         .replaceAll('[[TRAIT_KEYS]]', keys.join(', '))
-        .replaceAll('[[TRAIT_EXAMPLE]]', keys.map(k => `"${k}": "${TRAIT_SAMPLES[normalize(k)] ?? 'unknown'}"`).join(', '))
+        .replaceAll('[[TRAIT_EXAMPLE]]', keys.map(k => `"${k}": ${JSON.stringify(TRAIT_SAMPLES[normalize(k)] ?? 'unknown')}`).join(', '))
         .replaceAll('[[LIBRARY]]', libLines.length ? libLines.join('\n') : '(none yet)');
     if (hasNamePool) {
         text = text.replace(/"id":\s*"to_be_allocated",\s*"name":\s*"Mara"/g, '"id": "to_be_allocated", "name": "to_be_allocated"');

@@ -9,6 +9,7 @@ import { normColor, normalize } from '../../logic/text.js';
 import { recentStory } from '../../scene/story.js';
 import { libState } from '../library/state.js';
 import { ASSIST_FIELDS, assist, readCardEditor } from './assistState.js';
+import { traitValue } from '../../logic/traitValue.js';
 
 export function assistJson(text) {
     const t = String(text ?? '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
@@ -46,6 +47,7 @@ export function buildCardAssist(refine) {
     if (refine) lines.push('YOUR PREVIOUS ANSWER', JSON.stringify(c.result), '', 'CHANGE REQUEST', c.prompt.trim());
     else lines.push('REQUEST', c.prompt.trim() || '(no extra wishes: make it fit the card)');
     lines.push('', 'Write these fields:', ...fields.map(f => `- ${f.key}: ${f.key === 'name' && poolActive ? 'write "to_be_allocated" (also use "to_be_allocated" wherever the character is named in description/details; a random gender-matched name will be filled in automatically)' : f.hint}${f.key === 'identity' ? ` (${keys.join(', ')})` : ''}`));
+    if (shape.identity && keys.some(k => k.toLowerCase() === 'age')) lines.push('', '"age" is a whole number of years (e.g. 24; an ageless or ancient being: 99999), never words.');
     lines.push('', 'Answer with exactly this JSON shape:', JSON.stringify(shape, null, 2));
     return { systemPrompt: s.assistCardPrompt, prompt: lines.join('\n') };
 }
@@ -62,7 +64,7 @@ export function readCardAnswer(json) {
             if (!src) continue;
             const keys = [...new Set([...settings().traitKeys, ...Object.keys(readCardEditor().identity)])];
             const id = {};
-            for (const k of keys) { const hit = Object.entries(src).find(([sk]) => normalize(sk) === normalize(k)); if (hit && String(hit[1] ?? '').trim()) id[k] = String(hit[1]).trim(); }
+            for (const k of keys) { const hit = Object.entries(src).find(([sk]) => normalize(sk) === normalize(k)); if (hit && traitValue(k, hit[1])) id[k] = traitValue(k, hit[1]); }
             if (Object.keys(id).length) res.identity = id;
             continue;
         }

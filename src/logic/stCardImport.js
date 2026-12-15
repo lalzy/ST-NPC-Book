@@ -7,6 +7,7 @@ import { applyClothing } from './outfit.js';
 import { defaultPronouns } from './profile.js';
 import { SLOTS } from './slots.js';
 import { normalize } from './text.js';
+import { traitValue } from './traitValue.js';
 
 /** Read the relevant text fields from a SillyTavern character object (V1 top-level or V2 char.data). */
 export function extractStCardText(char) {
@@ -113,7 +114,7 @@ export function parseStImportResult(rawTextOrJson, card, { traitKeys = ['race', 
         const nk = normalize(k);
         const fromTraits = Object.entries(rawTraits).find(([tk]) => normalize(tk) === nk)?.[1];
         const fromTop = Object.entries(json).find(([tk, v]) => normalize(tk) === nk && typeof v !== 'object')?.[1];
-        const val = String(fromTraits ?? fromTop ?? '').trim();
+        const val = traitValue(k, fromTraits ?? fromTop);
         if (val) traits[k] = val;
     }
 

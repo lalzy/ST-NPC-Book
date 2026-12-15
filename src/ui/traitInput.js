@@ -6,7 +6,9 @@ import { esc } from '../core/utils.js';
 /** `cls` the input's class; a trait locked by a sister extension (lockedTraits, API 20) is read-only with its value. */
 export function traitInputHtml(cls, key, value, locked) {
     const fixed = lockedValue(locked, key);
-    if (fixed === undefined) return `<label>${esc(key)}<input class="text_pole ${cls}" data-key="${esc(key)}" value="${esc(value ?? '')}"></label>`;
+    // Age is a whole number of years (traitValue).
+    const type = String(key).toLowerCase() === 'age' ? ' type="number" min="0" step="1"' : '';
+    if (fixed === undefined) return `<label>${esc(key)}<input class="text_pole ${cls}"${type} data-key="${esc(key)}" value="${esc(value ?? '')}"></label>`;
     return `<label>${esc(key)} <small class="npcb-dim">(locked: set by an extension)</small><input class="text_pole ${cls}" data-key="${esc(key)}" value="${esc(fixed)}" disabled></label>`;
 }
 

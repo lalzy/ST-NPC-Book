@@ -13,6 +13,7 @@
 
 import { cardFromJson } from './cardJson.js';
 import { startingOutfit } from './outfit.js';
+import { traitValue } from './traitValue.js';
 
 /**
  * Template-only fields, not copied into an instance: library bookkeeping, and the starting outfit
@@ -83,7 +84,7 @@ function traitsLifted(def, traitKeys) {
     const out = { ...def, traits: { ...(def.traits || {}) } };
     for (const [k, v] of Object.entries(def)) {
         if (!keys.has(k.toLowerCase()) || typeof v === 'object') continue;
-        out.traits[k.toLowerCase()] = String(v ?? '');
+        out.traits[k.toLowerCase()] = traitValue(k, v);
         delete out[k];
     }
     return out;
