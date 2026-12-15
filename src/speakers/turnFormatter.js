@@ -26,6 +26,26 @@ const fromHex = (hex) => new TextDecoder().decode(new Uint8Array(hex.match(/../g
 const turnDiv = (hex) => `<div data-npcb-turn="${xa(fromHex(hex))}"><div data-npcb-ava></div><div data-npcb-body>`;
 const TURN_END = '</div></div>';
 
+/**
+ * A reply split into its parts, in order (API 35): [{ speaker, text }], speaker = the id of an <npc id> speaker block,
+ * or null for narration outside the blocks. The <npcs> tracker block is left out; the text is otherwise as written
+ * (Markdown untouched). Parts with no text are left out.
+ */
+export function speakerParts(mes) {
+    const src = String(mes ?? '').replace(/<npcs\b[^>]*>[\s\S]*?(?:<\/npcs>|$)/gi, '');
+    const out = [];
+    const push = (text, speaker) => { if (text.trim()) out.push({ speaker, text: text.trim() }); };
+    let speaker = null;
+    let at = 0;
+    for (const m of src.matchAll(new RegExp(`${TURN_OPEN_RE.source}|${TURN_CLOSE_RE.source}`, 'gi'))) {
+        push(src.slice(at, m.index), speaker);
+        speaker = m[1] ?? null;
+        at = m.index + m[0].length;
+    }
+    push(src.slice(at), speaker);
+    return out;
+}
+
 export function formatTurnsBeforeMarkdown(mes) {
     const marked = mes
         .replace(TURN_PARTIAL_RE, '')

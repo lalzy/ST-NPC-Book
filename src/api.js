@@ -25,6 +25,7 @@ import { buildCharBlock } from './prompt/sceneText.js';
 import { currentUser, personaData, personaIdentity, personaKey, userIdentity } from './scene/persona.js';
 import { pickRandomName } from './logic/namePool.js';
 import { addTemporaryToScene, addToScene, currentScene, currentRoster, findInstance, markDead, promptScene, removeFromScene, rosterAtMessage, writeCurrentScene } from './scene/roster.js';
+import { speakerParts } from './speakers/turnFormatter.js';
 import { avatarHtml } from './ui/avatar.js';
 import { injectStyle } from './ui/injectStyle.js';
 import { refreshTraitLocks, selectTemplate } from './ui/library/editor.js';
@@ -40,6 +41,7 @@ import { isEnemy, renderRoster } from './ui/roster/rosterBar.js';
 import { bindTabs } from './ui/tabs.js';
 import { playCutscene } from './ui/cutscene.js';
 import { readFileAsDataUrl, uploadImage } from './images/imageTools.js';
+import { deleteFile, uploadFile } from './files/serverFiles.js';
 
 /** API version. 6 added: onTrackerEntry, transformEntry, entryKeys, placeholders, transformInstructions, transformScene,
  *  unregisterExtension, getExtData, setExtData, getUser, refreshPrompts. 7 added: outfitCatalog, onInstanceCreate,
@@ -95,8 +97,13 @@ import { readFileAsDataUrl, uploadImage } from './images/imageTools.js';
  *     Main cast / support (instance.cast): a greeting's cast is main unless "type": "support"; everyone else is support.
  *     Only main cast is listed in Known NPCs; anyone out of the scene whose name or role is in the last 4 messages gets
  *     their full <char> block under <mentioned_characters>.
+ *  35 fields: llm: false (the card's own, never sent to or read from the LLM), pick / display / pickIcon (chosen with a
+ *     button, not typed). Added getSpeakerParts(text) -> [{ speaker, text }]: a reply split into narration and speaker
+ *     blocks, in order, for sister extensions that read replies (NPC Book - TTS).
+ *  36 added util.uploadFile(blob, name, ext) -> Promise<path> and util.deleteFile(path): sister extensions keep files
+ *     (TTS audio) on the server under the user's files, as util.uploadImage keeps pictures.
  *  Full contract: EXTENDING.md. */
-export const API_VERSION = 34;
+export const API_VERSION = 36;
 
 /** Open an extension's sheet for one character in a popup. scope: 'instance' (this chat), 'template' (card), 'persona'. */
 function openSheet(ref, extId, { scope = 'instance' } = {}) {
@@ -318,6 +325,8 @@ export function exposePublicApi() {
         getFields: () => customFields().map(f => ({ ...f })),
         /** Every registered section (API 13): [{ extId, id, label, hint, before, after, prompt }]. */
         getSections: () => customSections().map(s => ({ ...s })),
+        /** A reply split into narration (speaker null) and <npc id> speaker blocks, in order (API 35). */
+        getSpeakerParts: (text) => speakerParts(text),
         /**
          * One field's value for a character (API 13), derived fields worked out: by prompt name or label of an extension
          * field, or an Identity key / profile field / name / id. scope: 'instance' (this chat, default) or 'template'.
@@ -489,7 +498,7 @@ export function exposePublicApi() {
         openSheet,
         openPersonaCharacter,
         saveSettings: save,
-        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseForgivingJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson, uploadImage, readFileAsDataUrl, nameSimilarity },
+        util: { esc, xa, xt, normalize, slugify, indent, clone, uniqueId, pickEnum, closestEnum, cleanId, initials, parseJson: parseForgivingJson, extractJsonKey, dropEmptyFences, dropEmptyFenceAt, downloadJson, uploadImage, readFileAsDataUrl, nameSimilarity, uploadFile, deleteFile },
         /** Clothing model shared by the paperdoll, the tracker and sister extensions (items: {id, name, slots, condition?, note?}). */
         clothing: { SLOTS, SLOT_LABEL, STACKING_SLOTS, inferSlots, normalizeSlot, normalizeSlots, findItem, findItemLoose, makeItem, wearItem, outfitBySlot, resolveOutfit, applyClothing, exposureSummary },
         /** NPC Book's UI building blocks, so sister extensions look the same without copying them. */

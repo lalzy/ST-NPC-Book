@@ -17,6 +17,12 @@
 //                value, '|' separates alternatives, '*' is everything else, an empty source included) or a function
 //                (sourceValue, card) => value. A derived field is read only: it is worked out whenever it is shown or
 //                sent, never stored, and the LLM is neither asked for it nor able to overwrite it.
+//   llm          (API 35) false: the field is the card's own and not the LLM's. It is never sent in the prompt, never
+//                asked for, and never read from tracker / greeting entries.
+//   pick         (API 35) async ({ value, card }) => new value. The field is chosen, not typed: the editor shows a
+//                read-only box and a button that calls pick. Resolve to undefined to keep the value, '' to clear it.
+//   display      (API 35) (value) => text shown in a picked field's box (e.g. a name for a stored id). Default: the value.
+//   pickIcon     (API 35) Font Awesome class of the pick button. Default 'fa-list'.
 // The value is stored on the card as ext[<extension id>][key], so it is copied into chats, rolls back with swipes and
 // can be read / written with getExtData / setExtData like any other extension data.
 //
@@ -83,6 +89,10 @@ export function customFields(place) {
                 instruction: String(f.instruction ?? ''),
                 dependsOn: f.dependsOn == null || f.dependsOn === '' ? null : String(f.dependsOn),
                 derive: f.derive ?? null,
+                llm: f.llm !== false,
+                pick: typeof f.pick === 'function' ? f.pick : null,
+                display: typeof f.display === 'function' ? f.display : null,
+                pickIcon: String(f.pickIcon || 'fa-list'),
             });
         }
     }
@@ -173,9 +183,21 @@ export function arrangeFields(items, fields, make) {
     return out;
 }
 
+/** The text a picked field shows for a value: the extension's display(value), else the value itself. */
+export function fieldDisplay(f, value) {
+    if (value === undefined || value === null || value === '') return '';
+    if (!f.display) return String(value);
+    try { return String(f.display(value) ?? ''); } catch (e) { console.warn(`[NPC Book] extension ${f.extId} field ${f.prompt} display failed`, e); return String(value); }
+}
+
 /** Card-editor input for one field. */
 export function fieldInputHtml(f, value) {
     const data = `data-ext="${esc(f.extId)}" data-key="${esc(f.key)}"`;
+    // Picked fields (API 35): a read-only box showing the value's display text; the value itself is kept in data-value.
+    if (f.pick) {
+        return `<label>${esc(f.name)}<div class="npcb-row npcb-xpick-row"><input type="text" class="text_pole npcb-ed-xfield" ${data} data-pick="1" data-value="${esc(value ?? '')}" value="${esc(fieldDisplay(f, value))}" readonly${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>`
+            + `<div class="menu_button menu_button_icon npcb-ed-xpick" title="Choose ${esc(f.name)}"><i class="fa-solid ${esc(f.pickIcon)}"></i></div></div></label>`;
+    }
     // Derived fields: a read-only box (class npcb-ed-derived, not saved), kept up to date while the source is edited.
     if (f.dependsOn) {
         return `<label>${esc(f.name)} <small class="npcb-dim">(from ${esc(f.dependsOn)})</small><input type="text" class="text_pole npcb-ed-derived" ${data} value="${esc(value ?? '')}" readonly disabled></label>`;
@@ -193,15 +215,36 @@ export function readFieldInputs(root, ext) {
     root.find('.npcb-ed-xfield').each((_, el) => {
         const f = fields.find(x => x.extId === el.dataset.ext && x.key === el.dataset.key);
         if (!f) return;
-        const v = f.type === 'boolean' ? el.checked : coerceField(f, el.value);
+        const raw = el.dataset.pick ? el.getAttribute('data-value') : el.value;
+        const v = f.type === 'boolean' ? el.checked : coerceField(f, raw);
         const cur = ext[f.extId];
         ext[f.extId] = { ...(cur && typeof cur === 'object' && !Array.isArray(cur) ? cur : {}), [f.key]: v === undefined ? '' : v };
     });
 }
 
+/**
+ * Make the pick buttons of picked fields (API 35) under `root` work: the button calls the field's pick({ value, card })
+ * and shows what it resolves to. `card()` gives the card as the editor shows it now. Rebinding replaces the old handler.
+ */
+export function bindFieldPickers(root, card = () => null) {
+    root.off('click.npcbxpick').on('click.npcbxpick', '.npcb-ed-xpick', async (e) => {
+        e.preventDefault();
+        const box = $(e.currentTarget).siblings('.npcb-ed-xfield')[0];
+        const f = box && customFields().find(x => x.extId === box.dataset.ext && x.key === box.dataset.key);
+        if (!f?.pick) return;
+        let r;
+        try { r = await f.pick({ value: coerceField(f, box.getAttribute('data-value')) ?? '', card: card() }); } catch (err) { console.warn(`[NPC Book] extension ${f.extId} field ${f.prompt} pick failed`, err); return; }
+        if (r === undefined) return;
+        const v = coerceField(f, r) ?? '';
+        box.setAttribute('data-value', String(v));
+        box.value = fieldDisplay(f, v);
+        $(box).trigger('change');
+    });
+}
+
 /** Prompt attributes for a section: base items [{ key, text }] with that place's fields arranged in. Returns the joined text. */
 export function attrsWithFields(baseItems, subject, place) {
-    return arrangeFields(baseItems, customFields(place), (f) => {
+    return arrangeFields(baseItems, customFields(place).filter(f => f.llm), (f) => {
         const v = fieldValue(subject, f);
         return isEmpty(f, v) ? null : { key: f.prompt, text: ` ${f.prompt}="${xa(String(v))}"` };
     }).map(x => x.text).join('');
@@ -217,7 +260,7 @@ function pick(obj, name) {
 /** Field values the LLM wrote in a tracker / greeting entry (top level or inside "traits"): { [extId]: { [key]: value } }. */
 export function fieldsFromEntry(entry) {
     const out = {};
-    for (const f of customFields().filter(x => !x.dependsOn)) { // derived fields can't be written
+    for (const f of customFields().filter(x => !x.dependsOn && x.llm)) { // derived and non-LLM fields can't be written
         const v = coerceField(f, pick(entry, f.prompt) ?? pick(entry?.traits, f.prompt));
         if (v === undefined) continue;
         (out[f.extId] = out[f.extId] || {})[f.key] = v;
@@ -236,12 +279,12 @@ export function mergeFieldValues(ext, values) {
 
 /** Prompt names of fields placed in Identity (they join [[TRAIT_KEYS]]). */
 export function identityFieldPrompts() {
-    return customFields('identity').filter(f => !f.dependsOn).map(f => f.prompt);
+    return customFields('identity').filter(f => !f.dependsOn && f.llm).map(f => f.prompt);
 }
 
 /** Tracking-prompt line for root / profile fields (Identity fields are listed with the trait keys instead). */
 export function fieldInstructions() {
-    const fs = customFields().filter(f => !f.dependsOn && (f.place !== 'identity' || f.instruction));
+    const fs = customFields().filter(f => !f.dependsOn && f.llm && (f.place !== 'identity' || f.instruction));
     if (!fs.length) return '';
     const kind = { string: 'text', number: 'a number', boolean: 'true or false' };
     const parts = fs.map(f => f.instruction || `"${f.prompt}" (${kind[f.type]})`);

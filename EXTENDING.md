@@ -128,6 +128,10 @@ api.registerExtension({
 | `placeholder` | Grey hint text in the empty box. |
 | `dependsOn` | (API 13) The field this one is worked out from: an Identity key (`'gender'`), a profile field (`'pronouns'`), `'name'` / `'id'`, or another extension field's `prompt`. Makes the field **derived**. |
 | `derive` | (API 13) How a derived field is worked out. A map `{ 'male\|man\|boy': 'testosterone', 'female\|woman\|girl': 'estrogen', '*': 'N/A' }`: each key is matched against the words of the source value (`\|` separates alternatives), `'*'` is everything else (an empty source too). Or a function `(sourceValue, card) => value`. A derived field shows as a read-only box that follows its source while you edit, is worked out each time it is shown or sent (never stored), and the AI is neither asked for it nor able to overwrite it. Read it with `getFieldValue`. |
+| `llm` | (API 35) `false`: the field is the card's own, not the AI's. It is never sent in `{{npcScene}}`, never asked for, and never read from tracker or greeting entries (e.g. which TTS voice an NPC speaks with). |
+| `pick` | (API 35) `async ({ value, card }) => newValue`. The field is chosen, not typed: the editor shows a read-only box and a button next to it that calls `pick` (open your own picker there). Resolve to `undefined` to keep the value, `''` to clear it. `card` is the card as the editor shows it now (unsaved). |
+| `display` | (API 35) `(value) => text` shown in a picked field's box, e.g. a name for a stored id. Default: the value itself. |
+| `pickIcon` | (API 35) Font Awesome class of the pick button. Default `fa-list`. |
 | `instruction` | Your own line for the AI about this field. Without one, identity fields are listed with the Identity keys (`[[TRAIT_KEYS]]`), and root / profile fields get one shared line in the tracking rules. |
 
 **Sections (API 13).** `sections: [{ id, label, hint?, before?, after?, prompt? }]` adds a section to the card editor next to Identity and Profile. `before` / `after` is `'identity'`, `'profile'` or another section's id (default: the end). Fields join it with `place: '<id>'`. In the prompt it is its own element after `<identity/>`, named `prompt` (default: the id): `<biography goals="…" likes="…"/>`; a section with no values is left out. Its fields are asked for in the tracking rules like root / profile fields.
@@ -196,7 +200,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 
 | Member | Description |
 |---|---|
-| `apiVersion` / `version` | `30`. |
+| `apiVersion` / `version` | `36`. |
 | `registerExtension(def)` / `unregisterExtension(id)` | See section 3. |
 | `getScene()` | `{ roster: [{ id, name, instance }], userName }`: who is in the scene now. |
 | `getRosterAt(messageIndex)` | Who was in the scene at a chat message. |
@@ -210,6 +214,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 | `openSheet(ref, extId, { scope })` | Open an extension's sheet for a character in a popup (`'instance'`, `'template'` or `'persona'`). |
 | `getPersonaData(extId)` | Your persona-sheet data. |
 | `getFields()` | Every registered field, normalized: `[{ extId, name, place, before, after, type, prompt, key, placeholder, instruction, dependsOn, derive }]` (API 12). |
+| `getSpeakerParts(text)` | (API 35) A reply split into its parts, in order: `[{ speaker, text }]`, `speaker` = the id of an `<npc id>` speaker block or `null` for narration. The `<npcs>` tracker block is left out; the text is otherwise as written (Markdown untouched). |
 | `getSections()` | Every registered section: `[{ extId, id, label, hint, before, after, prompt }]` (API 13). |
 | `getFieldValue(ref, name, { scope })` | One field's value for a character, derived fields worked out. `name`: an extension field's prompt name or label, an Identity key, a profile field, `name` or `id`. `scope`: `'instance'` (default) or `'template'` (API 13). |
 | `getExtData(ref, extId, { scope })` | A copy of the data for one character. `scope`: `'instance'` (default), `'template'`, `'persona'`, `'user'`. For `persona`/`user`, `ref` is ignored. |
@@ -227,7 +232,7 @@ The Wardrobe extension is the full example: its catalog is the character's wardr
 | `markDead(id)` | A character died: take it out of this chat's scene for good and mark its instance `dead: true`. The card and the instance are kept (API 11). The tracker does the same for an entry with `"dead": true` (or a state of dead / slain / killed), and ignores later entries for a dead character unless they say `"dead": false`. |
 | `getCardTabs()` | Every registered `cardTab` as `{ id, label, icon, render, onSave, defaultData }`, so an extension library can show the same tabs as an NPC card (API 9). |
 | `closeLibrary()` / `refreshModalButtons()` | Close the NPC Book window / redraw the header buttons (API 9). |
-| `util` | `esc` (HTML), `xa` (XML attribute), `xt` (XML text), `normalize`, `slugify`, `indent`, `clone`, `uniqueId`, `pickEnum`, `cleanId`, `initials`, `parseJson` (lenient JSON, e.g. for LLM answers), `downloadJson(obj, filename)` (save as a JSON file, API 25). |
+| `util` | `esc` (HTML), `xa` (XML attribute), `xt` (XML text), `normalize`, `slugify`, `indent`, `clone`, `uniqueId`, `pickEnum`, `cleanId`, `initials`, `parseJson` (lenient JSON, e.g. for LLM answers), `downloadJson(obj, filename)` (save as a JSON file, API 25), `uploadFile(blob, name, ext)` → `Promise<path>` (keep a file on the server under the user's files, saved as `<name>_<time>.<ext>`; resolves with its served path `/user/files/…`, API 36), `deleteFile(path)` (delete it again; a file already gone counts as deleted, API 36). |
 | `clothing` | The clothing model: `SLOTS`, `SLOT_LABEL`, `STACKING_SLOTS`, `inferSlots`, `normalizeSlot(s)`, `findItem`, `findItemLoose`, `makeItem`, `wearItem`, `outfitBySlot`, `resolveOutfit`, `applyClothing`, `exposureSummary`. |
 | `ui` | NPC Book's UI pieces, so extensions look the same: `avatarHtml`, `injectStyle`, `bindTabs`, `closePopovers`, `placePopover`, `openCard(id, tab)`, `openInstanceEditor(id, anchor)`, `personaAvatar()`. |
 
@@ -330,3 +335,5 @@ api.registerExtension({
 | 32 | TTRPG templates are NPC Book's: one template for every TTRPG extension, picked at the top of the TTRPG Rules drawer per chat (no chat open: the default for new chats). `ttrpgRules.activeTemplateId()`, `listTemplates()`, `templateName(id)`, the `npcbook:ttrpg-template` event; `mountTemplates` shows the extension's rules for the template in use (no picker of its own; `onCopy`, `onDelete`). |
 | 33 | `ttrpgRules` removed: the TTRPG Rules drawer and the TTRPG templates moved to NPC Book - TTRPG, which owns the RPG rules. |
 | 34 | `createTemporary(def, { active?, type? })`: a temporary character (chat only, from a JSON card definition, `instance.temporary`). Greetings: a cast entry's `"temporary": { card }`, `"in_scene": false` for NPCs (in the chat, not in the scene) and `"type"`. A greeting's cast entries reach `onTrackerEntry` with `scene`, once every character of the block is in it (so a relationship can name a temporary character listed later). Main cast and support (`instance.cast`): a greeting's cast is `'main'` unless `"type": "support"`; every other character is support. Known NPCs lists only the main cast, as `NPC: ID: …, Name: …, Role: …`. A character out of the scene (main or support, not dead) whose name or role is in the last 4 messages gets its full `<char>` block (your `sceneXml` included) under `<mentioned_characters>` in `{{npcScene}}`. |
+| 35 | Fields: `llm: false` (the card's own, never sent to or read from the AI) and `pick` / `display` / `pickIcon` (chosen with a button, e.g. from a library, not typed). `getSpeakerParts(text)`: a reply split into narration and speaker blocks, in order. |
+| 36 | `util.uploadFile(blob, name, ext)` → `Promise<path>` and `util.deleteFile(path)`: keep files (e.g. TTS audio) on the server under the user's files, as `util.uploadImage` keeps pictures. |

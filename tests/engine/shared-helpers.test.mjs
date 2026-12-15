@@ -35,3 +35,13 @@ test('util.nameSimilarity (API 31): the name matching sister extensions share', 
     assert.ok(nameSimilarity('Goblin Trouble', 'Wolves at the Door') < 0.5);
     assert.equal(nameSimilarity('', 'x'), 0);
 });
+
+test('fileUploadBody / blobToBase64: a file as SillyTavern\'s file upload takes it, named so it accepts it (API 36)', async () => {
+    const { fileUploadBody, blobToBase64 } = await import('../../src/files/serverFiles.js');
+    assert.deepEqual(fileUploadBody('QUJD', 'Mira: chat 3/#12', '.WAV', 7), { name: 'mira_chat_3_12_7.wav', data: 'QUJD' });
+    assert.match(fileUploadBody('x', 'ÅÆØ tale', 'wav', 1).name, /^[a-zA-Z0-9_\-.]+$/, 'only characters SillyTavern accepts');
+    assert.throws(() => fileUploadBody('x', 'a', ''), /extension/);
+    assert.equal(await blobToBase64(new Blob([new Uint8Array([65, 66, 67])])), 'QUJD');
+    const big = new Uint8Array(100000).map((_, i) => i % 256);
+    assert.equal(await blobToBase64(new Blob([big])), Buffer.from(big).toString('base64'), 'large files in pieces');
+});

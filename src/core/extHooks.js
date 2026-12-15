@@ -40,7 +40,7 @@ export function newNpcBlock() {
 export function claimedEntryKeys() {
     const out = new Set();
     for (const ext of extensions.values()) for (const k of Array.isArray(ext?.entryKeys) ? ext.entryKeys : []) out.add(String(k).toLowerCase());
-    for (const f of customFields()) out.add(f.prompt.toLowerCase()); // fields (API 12) are read by NPC Book itself
+    for (const f of customFields().filter(x => x.llm)) out.add(f.prompt.toLowerCase()); // fields (API 12) are read by NPC Book itself
     return out;
 }
 

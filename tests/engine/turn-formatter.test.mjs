@@ -50,3 +50,19 @@ test('style.css italicizes inner thoughts and applies the speaker dialogue color
     assert.match(css, /\[data-npcb-thought\][\s\S]*font-style:\s*italic/);
     assert.match(css, /div\[data-npcb-turn\]\.npcb-colored\s+\[data-npcb-thought\][\s\S]*color:\s*var\(--npcb-c\)\s*!important/);
 });
+
+test('speakerParts: narration and speaker blocks in order, tracker block left out, empty parts dropped', async () => {
+    const { speakerParts } = await import('../../src/speakers/turnFormatter.js');
+    const mes = 'The door creaks.\n\n<npc id="mira">"Who goes there?"</npc>\n\nWind howls.<npc id=\'bob\' mood="x">*grunts*</npc><npc id="mira">Answer!</npc>\n<npcs>[{"id":"mira"}]</npcs>';
+    assert.deepEqual(speakerParts(mes), [
+        { speaker: null, text: 'The door creaks.' },
+        { speaker: 'mira', text: '"Who goes there?"' },
+        { speaker: null, text: 'Wind howls.' },
+        { speaker: 'bob', text: '*grunts*' },
+        { speaker: 'mira', text: 'Answer!' },
+    ]);
+    assert.deepEqual(speakerParts('<npc id="a">Hi <npc id="b">Yo'), [{ speaker: 'a', text: 'Hi' }, { speaker: 'b', text: 'Yo' }], 'an unclosed block ends at the next one');
+    assert.deepEqual(speakerParts('Just narration.'), [{ speaker: null, text: 'Just narration.' }]);
+    assert.deepEqual(speakerParts(''), []);
+    assert.deepEqual(speakerParts('Text <npcs>[{"id":'), [{ speaker: null, text: 'Text' }], 'a cut-off tracker block is left out too');
+});

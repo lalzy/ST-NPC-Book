@@ -1,5 +1,7 @@
 /* NPC Book */
 .npcb-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.npcb-xpick-row { flex-wrap: nowrap; }
+.npcb-xpick-row > input { flex: 1; min-width: 0; cursor: default; }
 .npcb-spacer { flex: 1; }
 .npcb-dim { opacity: .65; }
 .npcb-ok { color: #6c6; }

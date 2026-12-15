@@ -1,6 +1,6 @@
 // NPC card editor in the Library window: render, bind and save.
 
-import { arrangeFields, customFields, customSections, fieldInputHtml, fieldValue, readFieldInputs } from '../../core/fields.js';
+import { arrangeFields, bindFieldPickers, customFields, customSections, fieldInputHtml, fieldValue, readFieldInputs } from '../../core/fields.js';
 import { HEX_RE } from '../../constants.js';
 import { ctx, hasChat } from '../../core/context.js';
 import { allFolders, normFolder, registerFolder } from '../../core/folders.js';
@@ -208,6 +208,7 @@ export function selectTemplate(id, isNew = false, tab = 'card', draft = null) {
     });
     // Derived fields (API 13) follow their source while it is edited.
     ed.on('input.npcb change.npcb', '.npcb-tabpane[data-pane="card"] input', () => refreshDerivedFields(ed, t));
+    bindFieldPickers(ed.find('.npcb-tabpane[data-pane="card"]'), () => editorCard(ed, t)); // picked fields (API 35)
     ed.on('click.npcb', '.npcb-ed-save', () => saveTemplateFromEditor(t, isNew));
     ed.on('click.npcb', '.npcb-ed-scene', () => {
         if (!hasChat()) { toastr.warning('Open a chat first.', 'NPC Book'); return; }
