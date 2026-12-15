@@ -77,9 +77,9 @@
 .npcb-user-card .npcb-ava { border: 2px solid var(--SmartThemeQuoteColor, #6a6); }
 .npcb-roster-body .npcb-roster-cards { flex: 1; min-width: 0; }
 
-/* tabs */
-.npcb-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--SmartThemeBorderColor); margin-bottom: 4px; }
-.npcb-tab { padding: 3px 10px; cursor: pointer; border-radius: 6px 6px 0 0; opacity: .7; font-size: .9em; }
+/* tabs: more than fit on one line (extensions add many) wrap onto a second row; a tab never breaks inside */
+.npcb-tabs { display: flex; flex-wrap: wrap; gap: 2px 4px; border-bottom: 1px solid var(--SmartThemeBorderColor); margin-bottom: 4px; }
+.npcb-tab { padding: 3px 10px; cursor: pointer; border-radius: 6px 6px 0 0; opacity: .7; font-size: .9em; white-space: nowrap; }
 .npcb-tab.active { opacity: 1; background: rgba(255, 255, 255, .1); }
 
 /* paperdoll */

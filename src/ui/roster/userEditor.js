@@ -7,6 +7,7 @@ import { extensions } from '../../core/runtime.js';
 import { settings } from '../../core/settings.js';
 import { clone, esc, selectOptions } from '../../core/utils.js';
 import { resolveOutfit } from '../../logic/outfit.js';
+import { userOnSave } from '../../logic/userSave.js';
 import { currentUser, pendingPersonaChanges, personaData, personaKey, setUserInScene, userIdentity } from '../../scene/persona.js';
 import { writeCurrentScene } from '../../scene/roster.js';
 import { avatarHtml } from '../avatar.js';
@@ -92,8 +93,8 @@ export function openUserEditor(anchor) {
     // a scene tab marked first (API 21: a character sheet's Overview) is the one the card opens on
     if (st.first) pop.find(`.npcb-tab[data-tab="${st.first}"]`).trigger('click');
     pop.on('click', '.npcb-u-save', () => {
-        const ext = sceneExt.length ? { ...(u.ext || {}), ...clone(drafts) } : u.ext;
-        writeCurrentScene(null, { ...u, posture: String(pop.find('.npcb-u-posture').val() ?? ''), outfit: draft, dressed: true, ...(ext ? { ext } : {}) });
+        // over the user as it is now: what was written while the popover was open (another extension's setExtData) stays
+        writeCurrentScene(null, userOnSave(currentUser(), { posture: String(pop.find('.npcb-u-posture').val() ?? ''), outfit: draft, drafts: sceneExt.length ? drafts : {} }));
         updateAutoInjection();
         for (const { x } of sceneExt) sheetSaved(x, 'personaSheet', { id: 'user', scope: 'user', data: drafts[x.id] });
         closePopovers();
