@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     normOutfitChange, findItem, findItemLoose, nameFromRef, makeItem, resolveOutfit, wearItem,
-    applyClothing, applyOutfitChange, startingOutfit, outfitBySlot, exposureSummary,
+    applyClothing, applyOutfitChange, startingOutfit, outfitBySlot, exposureSummary, dressKnown,
 } from '../../src/logic/outfit.js';
 
 const C = ['Worn', 'Wet', 'Torn'];
@@ -165,4 +165,19 @@ test('exposureSummary: naked, accessories only, topless, bottomless, underwear, 
     assert.equal(exposureSummary(w('cover', 'lower_inner', 'feet_outer')), 'lower body in underwear only');
     assert.equal(exposureSummary(w('upper_inner', 'lower_outer', 'feet_outer')), 'upper body in underwear only');
     assert.equal(exposureSummary(w('upper_outer', 'lower_outer', 'feet_outer')), '');
+});
+
+test('dressKnown: something worn, or clothing set once; the user always (an undressed user is sent as naked)', () => {
+    assert.equal(dressKnown([], false), false, 'an NPC never dressed: unknown, no <wearing>');
+    assert.equal(dressKnown([], true), true, 'undressed by the story: known');
+    assert.equal(dressKnown([{ name: 'Cloak' }], false), true);
+    assert.equal(dressKnown([], false, true), true, 'the user, nothing worn, never dressed: still known');
+    assert.equal(dressKnown(undefined, false, true), true);
+});
+
+test('the outfit rules: <wearing> is all a character has on; a wardrobe or other clothing list is owned, not worn', async () => {
+    const { DEFAULT_OUTFIT_RULES } = await import('../../src/constants.js');
+    assert.match(DEFAULT_OUTFIT_RULES, /<wearing> is what each character has on right now, and the only thing they have on/);
+    assert.match(DEFAULT_OUTFIT_RULES, /<wardrobe>.*OWNS, not what they wear/);
+    assert.match(DEFAULT_OUTFIT_RULES, /even if they wore something else earlier/);
 });

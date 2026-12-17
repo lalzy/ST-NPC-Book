@@ -290,7 +290,10 @@ body > .npcb-popover.npcb-menu { position: fixed !important; z-index: 10050 !imp
 .npcb-cs-box { width: 640px; max-width: 100%; max-height: 90vh; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 12px; background: var(--SmartThemeBlurTintColor, #222); border: 1px solid var(--SmartThemeBorderColor, #555); box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
 .npcb-cs-title { margin: 0; text-align: center; letter-spacing: .05em; }
 .npcb-cs-text { overflow: auto; line-height: 1.55; text-align: left; min-height: 3em; }
-.npcb-cs-text .fa-spinner { display: block; margin: 1em auto; font-size: 1.5em; opacity: .7; }
+.npcb-cs-text .npcb-cs-wait { text-align: center; padding: 1em 0; overflow: hidden; }
+/* the spinner a fixed square, inline: a full-width block spinning swept outside the scrolling text box and made it
+   scroll up and down while the LLM was narrating */
+.npcb-cs-text .npcb-cs-wait .fa-spinner { display: inline-block; width: 1em; height: 1em; line-height: 1; font-size: 1.5em; opacity: .7; }
 .npcb-cs-close { align-self: center; }
 
 

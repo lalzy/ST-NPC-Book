@@ -191,6 +191,13 @@ export function outfitBySlot(outfit) {
 }
 
 /**
+ * Is a character's state of dress known (their <wearing> is sent)? Something worn, or their clothing set once (dressed
+ * or undressed). The user's always is: the player's character is never left unsaid, so an undressed user is sent as
+ * naked instead of the story falling back on what they wore before.
+ */
+export const dressKnown = (worn, dressed, isUser = false) => isUser || (worn || []).length > 0 || !!dressed;
+
+/**
  * Plain-language exposure summary from what is worn, e.g. "completely naked", "topless, barefoot",
  * "in underwear only". Returns '' when nothing notable is exposed.
  */

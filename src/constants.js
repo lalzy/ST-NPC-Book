@@ -53,7 +53,8 @@ Known NPCs, the main cast of this story (their details appear in the scene when 
 export const DEFAULT_OUTFIT_RULES = `Clothing:
 - When someone's clothing changes, add "outfit" to their entry with only what changed: {"wear": ["item"], "remove": ["item"], "condition": {"item": "<condition>"}}. An item is a name ("Blue jeans") or {"name": "Blue jeans", "slots": ["lower_outer"]}. Putting an item on replaces whatever is in the same slots. A slot can also be set directly: {"lower_outer": "Blue jeans", "feet_outer": "none"}.
 - Choose clothing that fits the situation, e.g. sleepwear in bed.
-- <wearing> is what each character has on right now. Its "exposure" (e.g. completely naked, topless, barefoot) is literal: describe and react to it accordingly.
+- <wearing> is what each character has on right now, and the only thing they have on: "nothing" means nothing. Its "exposure" (e.g. completely naked, topless, barefoot) is literal: describe and react to it accordingly, even if they wore something else earlier in the story.
+- Any other list of clothing (a <wardrobe>, an inventory, an outfit catalog) is what a character OWNS, not what they wear: never describe it as worn unless it is in their <wearing>.
 - "condition" is one of: [[CONDITIONS]]
 - Slots: [[SLOTS]]`;
 

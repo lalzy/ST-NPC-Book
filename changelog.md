@@ -7,6 +7,9 @@
 - Changed identity states for user to be in a card (instance) like it is for NPC.
 - Changed name generation (to not use LLM)
 - Added proper gallery exploration for avatar
+- Fixed ascension cutscenes for TTRPG.
+- Fixed user's state of dress (didn't send state of dress so LLm would hallucinate based on historical context).
+- 
 
 # 0.9.4
 - Fixing dead paths, UTs etc.

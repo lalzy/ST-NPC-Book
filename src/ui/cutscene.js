@@ -4,6 +4,8 @@
 // written to the chat. NPC Book never starts one by itself. One at a time: a second waits for the first to close.
 import { ctx } from '../core/context.js';
 import { esc } from '../core/utils.js';
+import { extractTracker } from '../logic/trackerParse.js';
+import { speakerParts } from '../speakers/turnFormatter.js';
 
 let queue = Promise.resolve();
 
@@ -14,6 +16,13 @@ async function narrate(prompt) {
     if (typeof c.generateRaw === 'function') return String(await c.generateRaw({ prompt }) ?? '');
     throw new Error('no LLM to narrate it');
 }
+
+/**
+ * The narration as the cutscene shows it: the story LLM writes it with the chat's system prompt, so it may end with the
+ * <npcs> tracker block (or a bare tracker array) and wrap parts in <npc id> speaker blocks: the tracker is left out and
+ * the speaker blocks' text kept, without the tags.
+ */
+export const sceneText = (text) => speakerParts(extractTracker(text).cleaned).map(p => p.text).join('\n\n');
 
 const paragraphs = (text) => String(text ?? '').trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
 
@@ -27,7 +36,7 @@ function show({ title = '', prompt = '', text = '' } = {}) {
         el.innerHTML = `
             <div class="npcb-cs-box">
                 ${title ? `<h3 class="npcb-cs-title">${esc(title)}</h3>` : ''}
-                <div class="npcb-cs-text"><i class="fa-solid fa-spinner fa-spin"></i></div>
+                <div class="npcb-cs-text"><div class="npcb-cs-wait"><i class="fa-solid fa-spinner fa-spin"></i></div></div>
                 <div class="menu_button npcb-cs-close" title="Back to where you were">Close</div>
             </div>`;
         document.body.append(el);
@@ -38,7 +47,7 @@ function show({ title = '', prompt = '', text = '' } = {}) {
         document.addEventListener('keydown', onKey, true);
         const body = el.querySelector('.npcb-cs-text');
         (text ? Promise.resolve(text) : narrate(prompt)).then((t) => {
-            done = String(t || '').trim();
+            done = sceneText(t).trim();
             body.innerHTML = done ? paragraphs(done) : '<p class="npcb-dim">(nothing was narrated)</p>';
         }).catch((e) => {
             console.warn('[NPC Book] cutscene narration failed', e);

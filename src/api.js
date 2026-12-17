@@ -257,7 +257,9 @@ export function exposePublicApi() {
         /**
          * A cutscene (API 24): { title, prompt (what the story LLM narrates, with the chat as context), text (show this,
          * narrate nothing) }. It comes on top of everything (Combat Mode's screen too) and goes when closed, back to what
-         * was open. Nothing goes into the chat. Resolves with the narration once closed; one at a time (queued).
+         * was open. Nothing goes into the chat. Resolves with the narration once closed; one at a time (queued). The
+         * narration is shown and resolved without the <npcs> tracker block and without <npc id> speaker tags (their text
+         * kept).
          */
         playCutscene: (opts) => playCutscene(opts),
         /** Re-read lockedTraits for the card open in the Library editor (after the extension's draft data changed). API 20. */

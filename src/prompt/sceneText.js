@@ -10,7 +10,7 @@ import { extensions, runtime } from '../core/runtime.js';
 import { settings } from '../core/settings.js';
 import { indent, xa, xt } from '../core/utils.js';
 import { MENTION_DEPTH, mentionedOffScene } from '../logic/cast.js';
-import { exposureSummary, resolveOutfit } from '../logic/outfit.js';
+import { dressKnown, exposureSummary, resolveOutfit } from '../logic/outfit.js';
 import { PROFILE_FIELDS } from '../logic/profile.js';
 import { normalize } from '../logic/text.js';
 import { personaData, personaDescription, promptUser, userIdentity, userInScene } from '../scene/persona.js';
@@ -26,13 +26,14 @@ function wearingText(outfit) {
     return parts.length ? parts.join('; ') : 'nothing';
 }
 
-/** <wearing> for a character: what they have on now (self-contained items). */
-function outfitXml(outfit, dressed = false) {
+/** <wearing> for a character: what they have on now (self-contained items). isUser: the player's character. */
+function outfitXml(outfit, dressed = false, isUser = false) {
     const s = settings();
     if (!s.trackOutfits) return [];
     const worn = resolveOutfit(outfit);
-    // Someone whose clothing was never set (no outfit, never dressed or undressed) gets no <wearing> line.
-    if (!worn.length && !dressed) return [];
+    // Someone whose clothing was never set (no outfit, never dressed or undressed) gets no <wearing> line; the user always
+    // gets one (dressKnown)
+    if (!dressKnown(worn, dressed, isUser)) return [];
     const exp = s.describeExposure ? exposureSummary(worn) : '';
     return [`<wearing${exp ? ` exposure="${xa(exp)}"` : ''}>${xt(wearingText(worn))}</wearing>`];
 }
@@ -68,7 +69,7 @@ function buildUserBlock() {
     if (s.trackUser && present) {
         const u = promptUser();
         if (u.posture) inner.push(`<state posture="${xa(u.posture)}"/>`);
-        inner.push(...outfitXml(u.outfit, !!u.dressed));
+        inner.push(...outfitXml(u.outfit, !!u.dressed, true));
     }
     inner.push(...extXml({ kind: 'user', name: c.name1, subject: personaData(), user: promptUser() }));
     if (!inner.length) return '';

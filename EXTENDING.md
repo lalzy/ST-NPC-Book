@@ -325,7 +325,7 @@ api.registerExtension({
 | 21 | `first: true` on a scene tab: before State, and the card opens on it. `lockedTraitsInState: false`: the extension's locked traits (`lockedTraits`) aren't repeated on the scene card's State tab (it shows them on its own tab). |
 | 22 | Repeatable cards: `templateLibrary.repeatable` / card `repeatable: true` (several instances of one card in a scene), `addToScene(id, { another: true })` (one more, returns the new id), `isRepeatable(card)`. |
 | 23 | `newNpcBlocked()`: an extension forbids making NPCs by hand for now. |
-| 24 | `playCutscene({ title, prompt, text }) → Promise<string>`: opens a full-screen cutscene overlay narrated by the story LLM (or displaying static `text`) without writing into the chat; queued one at a time. |
+| 24 | `playCutscene({ title, prompt, text }) → Promise<string>`: opens a full-screen cutscene overlay narrated by the story LLM (or displaying static `text`) without writing into the chat; queued one at a time. The narration (shown, and resolved) has the `<npcs>` tracker block taken out and `<npc id>` speaker tags removed (their text kept). |
 | 25 | `util.downloadJson(obj, filename)`: save an object as a JSON file. |
 | 26 | `onTrackerEntry` receives `text: { user, reply }` (the player's last message and the stripped reply text) for extensions that inspect story text alongside tracker entries. |
 | 27 | `ttrpgRules`: the TTRPG Rules drawer is NPC Book's (`mountTemplates`, `rulesSection`, `librariesSection`, `tabSection`). `getPersonaIdentity()`: the persona's gender, sexuality and sexual experience. |
