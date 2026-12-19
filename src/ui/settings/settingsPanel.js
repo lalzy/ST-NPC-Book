@@ -161,7 +161,7 @@ export async function mountSettings() {
 const PROMPT_EDITORS = {
     instructions: { title: 'Tracking prompt', def: DEFAULT_INSTRUCTIONS, hint: 'Placeholders: [[EXCLUDE]] [[MAX_NEW]] [[NAME_RULE]] [[SPEAKER_RULE]] [[OUTFIT_RULES]] [[USER_EXAMPLE]] [[USER]] [[CHAR]] [[POSTURES]] [[STATES]] [[TRAIT_KEYS]] [[TRAIT_EXAMPLE]] [[LIBRARY]]. The LLM must answer with an <npcs>[...]</npcs> JSON block.' },
     outfitRules: { title: 'Clothing rules', def: DEFAULT_OUTFIT_RULES, hint: 'Inserted at [[OUTFIT_RULES]] (sister extensions add their rules there too). Placeholders: [[CONDITIONS]] [[SLOTS]].' },
-    speakerRule: { title: 'Speaker rule', def: DEFAULT_SPEAKER_RULE, hint: 'Inserted at [[SPEAKER_RULE]]. The LLM wraps each character\'s part in <npc id="ID">…</npc>.' },
+    speakerRule: { title: 'Speaker rule', def: DEFAULT_SPEAKER_RULE, hint: 'Inserted at [[SPEAKER_RULE]]. The LLM wraps each character\'s part in <character_card id="ID">…</character_card>.' },
     speakerReminder: { title: 'Speaker reminder', def: DEFAULT_SPEAKER_REMINDER, hint: 'Sent right before every reply (in chat, depth 0). [[IDS]] = ids of the characters in the scene. Empty = off.' },
     portraitLlmPrompt: { title: 'Portrait LLM instruction', def: DEFAULT_PORTRAIT_LLM_PROMPT, hint: 'Placeholders: {{name}}/{{char}} {{traits}} {{details}} {{outfit}} {{posture}} {{state}}. The NPC\'s data and the latest story messages are sent along with it.' },
     assistCardPrompt: { title: 'Card assist prompt', def: DEFAULT_ASSIST_CARD_PROMPT, hint: 'System prompt for ✨ Assist on the Card tab.' },

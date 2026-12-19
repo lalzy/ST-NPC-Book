@@ -36,7 +36,7 @@ export function registerEventHandlers() {
     $(document).on('keydown', (e) => { if (e.key === 'Escape') { closePopovers(); closeLibrary(); } });
 }
 
-/** Scene bar wrap toggle: the user's message, as it is sent (before it is rendered or saved), becomes <npc id="user">…</npc>. */
+/** Scene bar wrap toggle: the user's message, as it is sent (before it is rendered or saved), becomes <character_card id="user">…</character_card>. */
 function wrapSentUserMessage(id) {
     const s = settings();
     if (!s.enabled || !s.trackUser || !s.wrapUser) return;

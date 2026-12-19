@@ -90,9 +90,9 @@ test('applyCastOverrides: details overwrite by default, or append / prepend via 
     assert.equal(inst.details, 'Blunt tavern keeper.', 'original instance is not mutated');
 });
 
-test('remapSpeakerIds: ids in <npc> tags, any quoting, case-insensitive; other text untouched', () => {
-    const t = 'aldric says <npc id="to_be_allocated">Hi</npc> <npc id=Aldric>Yo</npc> <npc id=\'tom\'>x</npc>';
-    assert.equal(remapSpeakerIds(t, { to_be_allocated: 'gandalf', aldric: 'gandalf' }), 'aldric says <npc id="gandalf">Hi</npc> <npc id="gandalf">Yo</npc> <npc id=\'tom\'>x</npc>');
+test('remapSpeakerIds: ids in <character_card> tags, any quoting, case-insensitive; other text untouched', () => {
+    const t = 'aldric says <character_card id="to_be_allocated">Hi</character_card> <character_card id=Aldric>Yo</character_card> <character_card id=\'tom\'>x</character_card>';
+    assert.equal(remapSpeakerIds(t, { to_be_allocated: 'gandalf', aldric: 'gandalf' }), 'aldric says <character_card id="gandalf">Hi</character_card> <character_card id="gandalf">Yo</character_card> <character_card id=\'tom\'>x</character_card>');
     assert.equal(remapSpeakerIds('x', {}), 'x');
 });
 
@@ -112,12 +112,12 @@ test('nameMentioned: the name or its first word, whole word, any case', () => {
 });
 
 test('sanitizeSpeakerTags: data stuffed in the tag is cut back to the id and returned as entries; empty blocks go', () => {
-    const t = 'A <npc id="x" name="Xan" new="true" posture="sitting" outfit="hat, boots" traits="old, grey">Hi</npc>\n<npc id="dead"></npc> <npc id="ok">Yo</npc>';
+    const t = 'A <character_card id="x" name="Xan" new="true" posture="sitting" outfit="hat, boots" traits="old, grey">Hi</character_card>\n<character_card id="dead"></character_card> <character_card id="ok">Yo</character_card>';
     const r = sanitizeSpeakerTags(t);
-    assert.equal(r.text, 'A <npc id="x">Hi</npc><npc id="ok">Yo</npc>', 'the empty block goes with the whitespace around it');
+    assert.equal(r.text, 'A <character_card id="x">Hi</character_card><character_card id="ok">Yo</character_card>', 'the empty block goes with the whitespace around it');
     assert.deepEqual(r.entries, [{ id: 'x', name: 'Xan', new: true, posture: 'sitting', outfit: { wear: ['hat', 'boots'] }, description: 'old, grey' }]);
-    const j = sanitizeSpeakerTags('<npc name="Yu" wardrobe=\'[{"name": "Cap"}]\'>a</npc>');
-    assert.equal(j.text, '<npc id="Yu">a</npc>', 'no id: the name stands in');
+    const j = sanitizeSpeakerTags('<character_card name="Yu" wardrobe=\'[{"name": "Cap"}]\'>a</character_card>');
+    assert.equal(j.text, '<character_card id="Yu">a</character_card>', 'no id: the name stands in');
     assert.deepEqual(j.entries, [{ id: '', name: 'Yu', wardrobe: [{ name: 'Cap' }] }]);
-    assert.deepEqual(sanitizeSpeakerTags('<npc id="ok">x</npc>'), { text: '<npc id="ok">x</npc>', entries: [] });
+    assert.deepEqual(sanitizeSpeakerTags('<character_card id="ok">x</character_card>'), { text: '<character_card id="ok">x</character_card>', entries: [] });
 });

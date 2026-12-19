@@ -1,7 +1,7 @@
 // Template libraries provided by sister extensions (def.templateLibrary), next to NPC Book's own NPC Library.
 // A sister extension can keep its own cards (for example a Bestiary of enemies). NPC Book then:
 //   - treats those ids as taken, so ids are unique across NPC Book and every extension library;
-//   - looks ids and names up in all of them (<npc id="…"> speaker blocks, tracker matching, greetings);
+//   - looks ids and names up in all of them (<character_card id="…"> speaker blocks, tracker matching, greetings);
 //   - lets a library claim a NEW character the tracker creates, so it is stored there instead of the NPC Library.
 // With no extension libraries registered, every helper behaves exactly like NPC Book's own library.
 

@@ -69,7 +69,7 @@ test('the narration without the <npcs> tracker block (shown and resolved), and s
     assert.match(shown, /you are a Lich\./);
     body.kids[0].querySelector('.npcb-cs-close').handlers.click();
     assert.equal(await p, 'The air screams.\n\nYou are no longer mortal; you are a Lich.');
-    assert.equal(sceneText('Rain.\n<npc id="guard">"Halt!"</npc>\n<npcs>[]</npcs>'), 'Rain.\n\n"Halt!"');
+    assert.equal(sceneText('Rain.\n<character_card id="guard">"Halt!"</character_card>\n<npcs>[]</npcs>'), 'Rain.\n\n"Halt!"');
     assert.equal(sceneText('Rain.\n\n[{"id": "user", "state": "Calm"}]'), 'Rain.', 'a bare tracker array');
     assert.equal(sceneText('Rain.\n<npcs>[{"id": "user"'), 'Rain.', 'a cut-off block');
 });

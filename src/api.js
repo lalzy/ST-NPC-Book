@@ -258,7 +258,7 @@ export function exposePublicApi() {
          * A cutscene (API 24): { title, prompt (what the story LLM narrates, with the chat as context), text (show this,
          * narrate nothing) }. It comes on top of everything (Combat Mode's screen too) and goes when closed, back to what
          * was open. Nothing goes into the chat. Resolves with the narration once closed; one at a time (queued). The
-         * narration is shown and resolved without the <npcs> tracker block and without <npc id> speaker tags (their text
+         * narration is shown and resolved without the <npcs> tracker block and without <character_card id> speaker tags (their text
          * kept).
          */
         playCutscene: (opts) => playCutscene(opts),
@@ -333,7 +333,7 @@ export function exposePublicApi() {
         getFields: () => customFields().map(f => ({ ...f })),
         /** Every registered section (API 13): [{ extId, id, label, hint, before, after, prompt }]. */
         getSections: () => customSections().map(s => ({ ...s })),
-        /** A reply split into narration (speaker null) and <npc id> speaker blocks, in order (API 35). */
+        /** A reply split into narration (speaker null) and <character_card id> speaker blocks, in order (API 35). */
         getSpeakerParts: (text) => speakerParts(text),
         /**
          * One field's value for a character (API 13), derived fields worked out: by prompt name or label of an extension
@@ -483,7 +483,7 @@ export function exposePublicApi() {
             const cat = outfitCatalog({ source: 'tracker', kind: 'char', id: inst.id, subject: inst }) || {};
             return { items: clone(cat.items || []), strict: !!cat.strict };
         },
-        /** Resolve an id or name (as written by the LLM in <npc id="…">): this chat's instance first, then the library. */
+        /** Resolve an id or name (as written by the LLM in <character_card id="…">): this chat's instance first, then the library. */
         resolveNpc: (ref) => (hasChat() ? findInstance(ref)?.id : null) ?? resolveRef(ref, allTemplates()),
         /** This chat's user state (posture, outfit, and `ext` once an extension wrote per-chat user data), or null. */
         getUser: () => (hasChat() ? clone(currentUser()) : null),

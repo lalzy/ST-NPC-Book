@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { USER_SPEAKER_ID, wrapUserMessage } from '../../src/logic/userWrap.js';
 
-test('the message is wrapped in <npc id="user">', () => {
+test('the message is wrapped in <character_card id="user">', () => {
     assert.equal(USER_SPEAKER_ID, 'user');
-    assert.equal(wrapUserMessage('I open the door. "Hello?"'), '<npc id="user">I open the door. "Hello?"</npc>');
+    assert.equal(wrapUserMessage('I open the door. "Hello?"'), '<character_card id="user">I open the door. "Hello?"</character_card>');
 });
 
 test('multi-line text is kept as written inside the block', () => {
-    assert.equal(wrapUserMessage('Line one\n\nLine two'), '<npc id="user">Line one\n\nLine two</npc>');
+    assert.equal(wrapUserMessage('Line one\n\nLine two'), '<character_card id="user">Line one\n\nLine two</character_card>');
 });
 
 test('empty or blank text is not wrapped', () => {
@@ -19,12 +19,12 @@ test('empty or blank text is not wrapped', () => {
 });
 
 test('a message that already is a user block is not wrapped twice', () => {
-    for (const t of ['<npc id="user">Hi</npc>', "<NPC id='user'>Hi</npc>", '  <npc id=user>Hi</npc>\n']) {
+    for (const t of ['<character_card id="user">Hi</character_card>', "<CHARACTER_CARD id='user'>Hi</character_card>", '  <character_card id=user>Hi</character_card>\n']) {
         assert.equal(wrapUserMessage(t), t);
     }
 });
 
 test('another speaker\'s block, or a user block with text around it, is wrapped', () => {
-    assert.equal(wrapUserMessage('<npc id="ada">Hi</npc>'), '<npc id="user"><npc id="ada">Hi</npc></npc>');
-    assert.equal(wrapUserMessage('<npc id="user">Hi</npc> and more'), '<npc id="user"><npc id="user">Hi</npc> and more</npc>');
+    assert.equal(wrapUserMessage('<character_card id="ada">Hi</character_card>'), '<character_card id="user"><character_card id="ada">Hi</character_card></character_card>');
+    assert.equal(wrapUserMessage('<character_card id="user">Hi</character_card> and more'), '<character_card id="user"><character_card id="user">Hi</character_card> and more</character_card>');
 });

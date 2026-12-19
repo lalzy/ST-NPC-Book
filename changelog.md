@@ -9,7 +9,8 @@
 - Added proper gallery exploration for avatar
 - Fixed ascension cutscenes for TTRPG.
 - Fixed user's state of dress (didn't send state of dress so LLm would hallucinate based on historical context).
-- 
+- Added user-tag wrapping as an option (<character_card id="user">..usermessage..</character_card>) to attempt to combat LLM confusion
+- Changed <npc> tag to <character_card> tag instead to combat LLM confusion (confusing <npc> and <npcs> tags)
 
 # 0.9.4
 - Fixing dead paths, UTs etc.

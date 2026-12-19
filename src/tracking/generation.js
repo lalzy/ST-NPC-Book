@@ -204,7 +204,7 @@ export async function processLastMessage() {
         if (tagsFixed) {
             msg.mes = san.text;
             if (Array.isArray(msg.swipes) && msg.swipe_id !== undefined) msg.swipes[msg.swipe_id] = san.text;
-            console.warn('[NPC Book] removed character data from <npc> speaker tags', san.entries);
+            console.warn('[NPC Book] removed character data from <character_card> speaker tags', san.entries);
         }
         let ex = exPeek;
         // Characters described only in a speaker tag (not in the <npcs> block) are still tracked.

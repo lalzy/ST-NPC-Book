@@ -1,6 +1,7 @@
 // Static configuration: module ids, injection keys, default prompt texts, palette and default settings.
 
 import { SLOTS } from './logic/slots.js';
+import { SPEAKER_CLOSE, speakerOpen } from './logic/speakerTag.js';
 
 export const MODULE = 'npc_book';
 export const EXT_FOLDER = new URL('../', import.meta.url).pathname // extension root (this file is in src/);
@@ -16,7 +17,7 @@ Write your reply as usual. Then, at the very end, add one <npcs> block that reco
 
 Put in the block:
 - A character already in the scene whose posture, state, feelings or clothing changed in your reply: their "id" and only the fields that changed. Compare with the scene: if a character's mood in your reply no longer matches their listed state (listed Calm, but your reply shows cold anger), that is a change, so give the new state.
-- A character who arrived: their "id" from Known NPCs (or their <char> block), plus "posture" and "state". Anyone else (or a different person who shares a name) gets "id": "to_be_allocated" (with more than one new character in a reply: "to_be_allocated_2", "to_be_allocated_3"), "name" and "new": true, plus "traits" with [[TRAIT_KEYS]], the profile fields, and an "outfit" for what they wear now (clothing that fits their role: a guard wears armor, a uniform, boots), as in the example. [[NAME_RULE]]Bring in whoever the story needs; you do not need a list to do so. Their speaker block is <npc id="to_be_allocated">...</npc>; the real id is filled in afterwards. A speaker tag holds ONLY the id: never put name, traits, posture, outfit or any other data in it. All character data goes in the <npcs> block.
+- A character who arrived: their "id" from Known NPCs (or their <char> block), plus "posture" and "state". Anyone else (or a different person who shares a name) gets "id": "to_be_allocated" (with more than one new character in a reply: "to_be_allocated_2", "to_be_allocated_3"), "name" and "new": true, plus "traits" with [[TRAIT_KEYS]], the profile fields, and an "outfit" for what they wear now (clothing that fits their role: a guard wears armor, a uniform, boots), as in the example. [[NAME_RULE]]Bring in whoever the story needs; you do not need a list to do so. Their speaker block is ${speakerOpen('to_be_allocated')}...${SPEAKER_CLOSE}; the real id is filled in afterwards. A speaker tag holds ONLY the id: never put name, traits, posture, outfit or any other data in it. All character data goes in the <npcs> block.
 - Track characters who matter: anyone with a name, and the first individual who speaks to or deals directly with [[USER]] (the guard who stops them at the gate, the innkeeper, a shopkeeper). Name an unnamed one by role, e.g. "Gate Guard". Guards, patrons and townsfolk who only watch or stand around are background: leave them out. At most [[MAX_NEW]] new characters per reply.
 - A character who left: {"id": "...", "left": true}.
 - A character who died: {"id": "...", "dead": true}. They leave the scene for good (their card is kept).
@@ -64,17 +65,17 @@ export const DEFAULT_OUTFIT_RULES = `Clothing:
 
 
 export const DEFAULT_SPEAKER_RULE = `Speaker blocks (mandatory in every reply):
-- Everything a character does, says, or thinks goes inside <npc id="ID">...</npc>: their actions, the narration about them, their inner thoughts, and all of their dialogue. Use their exact id from the scene; a new character uses <npc id="to_be_allocated"> until it has one.
+- Everything a character does, says, or thinks goes inside ${speakerOpen('ID')}...${SPEAKER_CLOSE}: their actions, the narration about them, their inner thoughts, and all of their dialogue. Use their exact id from the scene; a new character uses ${speakerOpen('to_be_allocated')} until it has one.
 - The tag holds only id="...", nothing else. Never add name, new, posture, traits, outfit or any other attribute to it; that data belongs in the <npcs> block.
 - Open a new block every time the focus moves to another character. Only narration that belongs to no character (setting, weather, time passing) may stand outside a block. Never nest blocks.
 - Write dialogue in plain double quotes ("like this") and inner thoughts in backticks (\`like this\`), without HTML or font tags.
 - A reply without speaker blocks is wrong. Example of a correct reply (the ids are examples):
 The fire crackles in the hearth.
-<npc id="ada">Ada sets down the kettle. \`He looks exhausted.\` "You should rest."</npc>
-<npc id="bram">Bram folds his arms. "He's fine."</npc>`;
+${speakerOpen('ada')}Ada sets down the kettle. \`He looks exhausted.\` "You should rest."${SPEAKER_CLOSE}
+${speakerOpen('bram')}Bram folds his arms. "He's fine."${SPEAKER_CLOSE}`;
 
 
-export const DEFAULT_SPEAKER_REMINDER = `[Reminder: put each character's part of this reply inside <npc id="ID">...</npc>. Characters in the scene: [[IDS]]. A new character uses <npc id="to_be_allocated">. The tag holds only the id, never other data. Only narration that belongs to no one stays outside the blocks.]`;
+export const DEFAULT_SPEAKER_REMINDER = `[Reminder: put each character's part of this reply inside ${speakerOpen('ID')}...${SPEAKER_CLOSE}. Characters in the scene: [[IDS]]. A new character uses ${speakerOpen('to_be_allocated')}. The tag holds only the id, never other data. Only narration that belongs to no one stays outside the blocks.]`;
 
 export const DEFAULT_ASSIST_CARD_PROMPT = `You help write character cards for NPCs in a roleplay.
 - Write only the fields you are asked for, in the language of the request.
@@ -167,7 +168,7 @@ export const DEFAULTS = {
     states: ['Calm', 'Happy', 'Amused', 'Excited', 'Curious', 'Suspicious', 'Determined', 'Stern', 'Annoyed', 'Angry', 'Nervous', 'Embarrassed', 'Afraid', 'Sad', 'Tired', 'Injured', 'Asleep', 'Unconscious'],
     rosterCollapsed: false,
     trackUser: true,
-    wrapUser: false, // scene bar toggle: the user's sent messages are wrapped in <npc id="user">
+    wrapUser: false, // scene bar toggle: the user's sent messages are wrapped in <character_card id="user">
     speakerPortraits: true,
     speakerPortraitSize: 40,
     autoPortraits: true,

@@ -19,7 +19,7 @@ async function narrate(prompt) {
 
 /**
  * The narration as the cutscene shows it: the story LLM writes it with the chat's system prompt, so it may end with the
- * <npcs> tracker block (or a bare tracker array) and wrap parts in <npc id> speaker blocks: the tracker is left out and
+ * <npcs> tracker block (or a bare tracker array) and wrap parts in <character_card id> speaker blocks: the tracker is left out and
  * the speaker blocks' text kept, without the tags.
  */
 export const sceneText = (text) => speakerParts(extractTracker(text).cleaned).map(p => p.text).join('\n\n');

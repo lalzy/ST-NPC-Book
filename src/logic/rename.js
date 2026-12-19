@@ -2,6 +2,7 @@
 // Rewrites a reply after the tracker decided who its characters are: speaker-block ids and character names.
 
 import { isTempName } from './namePool.js';
+import { SPEAKER_TAG, speakerOpen } from './speakerTag.js';
 
 function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
@@ -17,13 +18,13 @@ function replaceWord(text, from, to, ci = false) {
 }
 
 /**
- * Point speaker blocks at the real ids: <npc id="to_be_allocated"> / <npc id="aldric"> → <npc id="gandalf">.
+ * Point speaker blocks at the real ids: <character_card id="to_be_allocated"> / <character_card id="aldric"> → <character_card id="gandalf">.
  * `idMap`: { writtenId: finalId }. Ids are compared case-insensitively.
  */
 export function remapSpeakerIds(text, idMap) {
     const map = new Map(Object.entries(idMap || {}).map(([k, v]) => [String(k).toLowerCase(), v]));
     if (!map.size) return String(text ?? '');
-    return String(text ?? '').replace(/(<npc\b[^>]*?\bid\s*=\s*)(["']?)([^"'\s>]+)\2/gi, (m, pre, q, id) => {
+    return String(text ?? '').replace(new RegExp(`(<${SPEAKER_TAG}\\b[^>]*?\\bid\\s*=\\s*)(["']?)([^"'\\s>]+)\\2`, 'gi'), (m, pre, q, id) => {
         const to = map.get(id.toLowerCase());
         return to && to !== id ? `${pre}${q || '"'}${to}${q || '"'}` : m;
     });
@@ -55,14 +56,14 @@ export function nameMentioned(name, texts) {
 const ATTR_RE = /([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
 
 /**
- * Speaker tags may only hold an id: <npc id="ID">. Some models stuff character data into the tag
- * (<npc id="x" name="..." new="true" posture="..." wardrobe='[...]'>), which breaks it. Each such tag is cut back to
+ * Speaker tags may only hold an id: <character_card id="ID">. Some models stuff character data into the tag
+ * (<character_card id="x" name="..." new="true" posture="..." wardrobe='[...]'>), which breaks it. Each such tag is cut back to
  * its id, and the data it held is returned as tracker-like entries ({ id, name, new, posture, ... }) so nothing is lost.
  * Returns { text, entries }.
  */
 export function sanitizeSpeakerTags(text) {
     const entries = [];
-    const out = String(text ?? '').replace(/<npc\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi, (m, body) => {
+    const out = String(text ?? '').replace(new RegExp(`<${SPEAKER_TAG}\\b((?:[^>"']|"[^"]*"|'[^']*')*)>`, 'gi'), (m, body) => {
         const attrs = {};
         for (const a of body.matchAll(ATTR_RE)) attrs[a[1].toLowerCase()] = a[2] ?? a[3] ?? a[4] ?? '';
         const keys = Object.keys(attrs);
@@ -83,9 +84,9 @@ export function sanitizeSpeakerTags(text) {
             }
             entries.push(e);
         }
-        return `<npc id="${String(id).replace(/["<>]/g, '')}">`;
+        return speakerOpen(String(id).replace(/["<>]/g, ''));
     })
         // A speaker block with nothing in it (e.g. for someone who just died) says nothing: drop it.
-        .replace(/\n?[ \t]*<npc\b[^>]*>\s*<\/npc>[ \t]*/gi, '');
+        .replace(new RegExp(`\\n?[ \\t]*<${SPEAKER_TAG}\\b[^>]*>\\s*<\\/${SPEAKER_TAG}>[ \\t]*`, 'gi'), '');
     return { text: out, entries };
 }

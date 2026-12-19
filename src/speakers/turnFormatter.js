@@ -1,10 +1,11 @@
-// Message formatter hooks that turn <npc id> speaker blocks into speaker cards.
+// Message formatter hooks that turn <character_card id> speaker blocks into speaker cards.
 
 import { ctx } from '../core/context.js';
 import { xa } from '../core/utils.js';
+import { SPEAKER_TAG } from '../logic/speakerTag.js';
 
 /*
- * Speaker blocks: the LLM wraps each character's part of a reply in <npc id="ID">...</npc>.
+ * Speaker blocks: the LLM wraps each character's part of a reply in <character_card id="ID">...</character_card>.
  * Through SillyTavern's message formatter each block becomes a card around the rendered Markdown:
  *   <div data-npcb-turn="ID"><div data-npcb-ava></div><div data-npcb-body>…</div></div>
  * Inline backtick inner thoughts (`like this`) inside speaker blocks become:
@@ -14,9 +15,14 @@ import { xa } from '../core/utils.js';
  * keeps the original tags and backticks.
  */
 // Extra attributes a model may wrongly add after the id are ignored here (the tracker also strips them from the message).
-const TURN_OPEN_RE = /<npc\s+id\s*=\s*["']?([^"'>\s]+)["']?(?:\s+[\w-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))*\s*>/gi;
-const TURN_CLOSE_RE = /<\/npc\s*>/gi;
-const TURN_PARTIAL_RE = /<\/?n(?:p(?:c(?:\s[^>]*)?)?)?$/i; // half-streamed tag at the very end
+const TURN_OPEN_RE = new RegExp(`<${SPEAKER_TAG}\\s+id\\s*=\\s*["']?([^"'>\\s]+)["']?(?:\\s+[\\w-]+\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'>]+))*\\s*>`, 'gi');
+const TURN_CLOSE_RE = new RegExp(`<\\/${SPEAKER_TAG}\\s*>`, 'gi');
+const TAG_TAIL_RE = /<\/?(\w+)(\s[^>]*)?$/; // a tag cut off at the very end (still streaming)
+/** Drop a half-streamed speaker tag at the very end: "<char", "</character_ca", "<character_card id=\"a". */
+const dropPartialTag = (mes) => mes.replace(TAG_TAIL_RE, (m, name, attrs) => {
+    const n = name.toLowerCase();
+    return (attrs ? n === SPEAKER_TAG : SPEAKER_TAG.startsWith(n)) ? '' : m;
+});
 const TURN_CONTENT_RE = /(XNPCBO[0-9a-f]+X)([\s\S]*?)(?=XNPCBCX|XNPCBO[0-9a-f]+X|$)/g;
 const THOUGHT_RE = /(```[\s\S]*?```)|(?<!`)`([^`\r\n]*[^\s`\r\n][^`\r\n]*)`(?!`)/g;
 const THOUGHT_OPEN = 'XNPCBT1X';
@@ -27,7 +33,7 @@ const turnDiv = (hex) => `<div data-npcb-turn="${xa(fromHex(hex))}"><div data-np
 const TURN_END = '</div></div>';
 
 /**
- * A reply split into its parts, in order (API 35): [{ speaker, text }], speaker = the id of an <npc id> speaker block,
+ * A reply split into its parts, in order (API 35): [{ speaker, text }], speaker = the id of a <character_card id> speaker block,
  * or null for narration outside the blocks. The <npcs> tracker block is left out; the text is otherwise as written
  * (Markdown untouched). Parts with no text are left out.
  */
@@ -47,8 +53,7 @@ export function speakerParts(mes) {
 }
 
 export function formatTurnsBeforeMarkdown(mes) {
-    const marked = mes
-        .replace(TURN_PARTIAL_RE, '')
+    const marked = dropPartialTag(mes)
         .replace(TURN_OPEN_RE, (_, id) => `\n\nXNPCBO${toHex(id)}X\n\n`)
         .replace(TURN_CLOSE_RE, '\n\nXNPCBCX\n\n');
     if (!marked.includes('XNPCBO')) return marked;
@@ -70,7 +75,7 @@ export function formatTurnsAfterMarkdown(html) {
 export function registerTurnFormatter() {
     const mf = ctx().messageFormatter;
     if (!mf?.addHook) {
-        console.warn('[NPC Book] this SillyTavern version has no message formatter; <npc> speaker blocks are not rendered.');
+        console.warn('[NPC Book] this SillyTavern version has no message formatter; <character_card> speaker blocks are not rendered.');
         return;
     }
     mf.addHook((mes, info) => {
