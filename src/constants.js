@@ -167,6 +167,7 @@ export const DEFAULTS = {
     states: ['Calm', 'Happy', 'Amused', 'Excited', 'Curious', 'Suspicious', 'Determined', 'Stern', 'Annoyed', 'Angry', 'Nervous', 'Embarrassed', 'Afraid', 'Sad', 'Tired', 'Injured', 'Asleep', 'Unconscious'],
     rosterCollapsed: false,
     trackUser: true,
+    wrapUser: false, // scene bar toggle: the user's sent messages are wrapped in <npc id="user">
     speakerPortraits: true,
     speakerPortraitSize: 40,
     autoPortraits: true,

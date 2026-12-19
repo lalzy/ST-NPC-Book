@@ -2,6 +2,8 @@
 
 import { ctx } from './core/context.js';
 import { runtime } from './core/runtime.js';
+import { settings } from './core/settings.js';
+import { wrapUserMessage } from './logic/userWrap.js';
 import { updateAutoInjection } from './prompt/injection.js';
 import { renderPmStatus } from './prompt/promptManager.js';
 import { decorateAll } from './speakers/decorate.js';
@@ -15,6 +17,7 @@ import { renderRoster } from './ui/roster/rosterBar.js';
 export function registerEventHandlers() {
     const { eventSource, eventTypes } = ctx();
     eventSource.on(eventTypes.GENERATION_STARTED, onGenerationStarted);
+    eventSource.on(eventTypes.MESSAGE_SENT, wrapSentUserMessage);
     if (eventTypes.USER_MESSAGE_RENDERED) eventSource.on(eventTypes.USER_MESSAGE_RENDERED, onUserMessageAdded);
     eventSource.on(eventTypes.MESSAGE_RECEIVED, (id, type) => { if (type === 'first_message') processGreetings(); else processLastMessage(); });
     const finish = () => setTimeout(() => processLastMessage(), 0);
@@ -31,4 +34,13 @@ export function registerEventHandlers() {
     // Clicks inside a popup opened from a popover (e.g. the relationship view) keep that popover open.
     $(document).on('click', (e) => { if (!$(e.target).closest('.npcb-popover, dialog.popup, .popup').length) closePopovers(); });
     $(document).on('keydown', (e) => { if (e.key === 'Escape') { closePopovers(); closeLibrary(); } });
+}
+
+/** Scene bar wrap toggle: the user's message, as it is sent (before it is rendered or saved), becomes <npc id="user">…</npc>. */
+function wrapSentUserMessage(id) {
+    const s = settings();
+    if (!s.enabled || !s.trackUser || !s.wrapUser) return;
+    const msg = ctx().chat?.[id];
+    if (!msg?.is_user) return;
+    msg.mes = wrapUserMessage(msg.mes);
 }

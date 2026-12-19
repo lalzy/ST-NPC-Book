@@ -49,6 +49,7 @@ export function ensureRosterBar() {
     bar.on('click', '.npcb-roster-block', (e) => { e.stopPropagation(); showTrackerBlock(); });
     bar.on('click', '.npcb-roster-cards .npcb-card', (e) => { e.stopPropagation(); openInstanceEditor($(e.currentTarget).data('id'), e.currentTarget); });
     bar.on('click', '.npcb-user-scene', (e) => { e.stopPropagation(); writeCurrentScene(null, setUserInScene(!userInScene())); });
+    bar.on('click', '.npcb-user-wrap', (e) => { e.stopPropagation(); settings().wrapUser = !settings().wrapUser; save(); renderRoster(); });
     bar.on('click', '.npcb-user-card', (e) => { e.stopPropagation(); openUserEditor(e.currentTarget); });
 }
 
@@ -113,7 +114,8 @@ export function renderRoster() {
         const sub = inScene ? esc(u.posture || '') : '<i>not in scene</i>';
         const changed = pendingPersonaChanges(u).length > 0;
         const btn = `<div class="npcb-user-scene fa-solid ${inScene ? 'fa-door-open' : 'fa-right-to-bracket'}" title="${inScene ? 'Leave the scene' : 'Place yourself in the scene'}" style="position:absolute; top:0; right:0; font-size:.75em; padding:3px; border-radius:6px; background:var(--SmartThemeBlurTintColor, #222); cursor:pointer; opacity:.85;"></div>`;
-        us.show().html(`<div class="npcb-card npcb-user-card${inScene ? '' : ' npcb-user-out'}" style="position:relative;" title="${esc(c.name1)} (you · persona · ${inScene ? 'in-scene' : 'not-in-scene'})${changed ? '\n⟳ Persona changed (click, then Sync)' : ''}">${changed ? '<span class="npcb-card-sync fa-solid fa-rotate"></span>' : ''}<div class="npcb-user-ava"${fade}>${ava}</div><div class="npcb-card-name"${inScene ? '' : ' style="opacity:.6"'}>${esc(c.name1)}</div><div class="npcb-card-sub">${sub}</div>${btn}</div>`);
+        const wrapBtn = `<div class="npcb-user-wrap fa-solid fa-quote-left" title="Wrap my messages in &lt;npc id=&quot;user&quot;&gt;: ${s.wrapUser ? 'on' : 'off'}" style="position:absolute; top:0; left:0; font-size:.75em; padding:3px; border-radius:6px; background:var(--SmartThemeBlurTintColor, #222); cursor:pointer; opacity:${s.wrapUser ? '1' : '.4'};${s.wrapUser ? ' color:var(--SmartThemeQuoteColor, #6a6);' : ''}"></div>`;
+        us.show().html(`<div class="npcb-card npcb-user-card${inScene ? '' : ' npcb-user-out'}" style="position:relative;" title="${esc(c.name1)} (you · persona · ${inScene ? 'in-scene' : 'not-in-scene'})${changed ? '\n⟳ Persona changed (click, then Sync)' : ''}">${changed ? '<span class="npcb-card-sync fa-solid fa-rotate"></span>' : ''}<div class="npcb-user-ava"${fade}>${ava}</div><div class="npcb-card-name"${inScene ? '' : ' style="opacity:.6"'}>${esc(c.name1)}</div><div class="npcb-card-sub">${sub}</div>${wrapBtn}${btn}</div>`);
     } else us.hide().empty();
     updateAutoInjection();
 }

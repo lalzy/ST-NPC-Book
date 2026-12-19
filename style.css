@@ -254,7 +254,7 @@
 
 /* scene bar: user out of the scene (also set inline, so SillyTavern styles can't override it) */
 .npcb-user-card.npcb-user-out .npcb-user-ava { opacity: .35 !important; filter: grayscale(1) !important; }
-.npcb-user-scene:hover { opacity: 1 !important; }
+.npcb-user-scene:hover, .npcb-user-wrap:hover { opacity: 1 !important; }
 
 /* In-chat speaker card: clickable portrait (instance portrait menu) and the full-size viewer. */
 #chat .mes_text div[data-npcb-turn] > [data-npcb-ava] { cursor: zoom-in !important; pointer-events: auto !important; transition: filter .15s ease, box-shadow .15s ease; }
