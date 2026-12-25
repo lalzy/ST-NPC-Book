@@ -1,7 +1,7 @@
 // Identity matching (src/logic/matching.js): trait scores, entry resolution, name similarity, candidates.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { traitScore, resolveEntry, resolveRef, nameSimilarity, identityCandidates } from '../../src/logic/matching.js';
+import { traitScore, resolveEntry, resolveRef, nameSimilarity, identityCandidates, isRoleName } from '../../src/logic/matching.js';
 
 const lily = { id: 'lily', name: 'Lily Hart', description: 'A young barmaid with red hair.', traits: { age: '24', gender: 'female', role: 'Barmaid' } };
 const lily2 = { id: 'lily_2', name: 'Lily Hart', description: 'An old witch.', traits: { age: '70', gender: 'female', role: 'Witch' } };
@@ -80,4 +80,12 @@ test('identityCandidates: the role in the entry\'s own description counts; limit
     assert.equal(c[0]?.id, 'tom');
     assert.equal(identityCandidates({ name: 'Lily' }, library, { limit: 1 }).length, 1);
     assert.deepEqual(identityCandidates({ name: 'Lily' }, library, { min: 0.99 }).map(x => x.id), []);
+});
+
+test('isRoleName: a name that is the entry\'s own role, not a personal name', () => {
+    assert.equal(isRoleName({ name: 'Gate Guard', traits: { role: 'guard' } }), true);
+    assert.equal(isRoleName({ name: 'The Innkeeper', role: 'innkeeper' }), true);
+    assert.equal(isRoleName({ name: 'Captain Rhea', traits: { role: 'Guard Captain' } }), false);
+    assert.equal(isRoleName({ name: 'Lily', traits: { role: 'barmaid' } }), false);
+    assert.equal(isRoleName({ name: 'Wizard' }), false, 'no role to compare');
 });

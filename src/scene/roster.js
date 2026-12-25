@@ -4,12 +4,13 @@
 import { MODULE } from '../constants.js';
 import { ctx, hasChat, meta } from '../core/context.js';
 import { instanceCreated } from '../core/extHooks.js';
-import { allTemplates, idTaken, isRepeatable } from '../core/libraries.js';
+import { newNpcFolder, registerFolder } from '../core/folders.js';
+import { allTemplates, idTaken, isRepeatable, storeNewCard } from '../core/libraries.js';
 import { runtime } from '../core/runtime.js';
-import { settings } from '../core/settings.js';
+import { save, settings } from '../core/settings.js';
 import { clone } from '../core/utils.js';
 import { castTypeOf } from '../logic/cast.js';
-import { activeInstances, addTemporary, attachInstance, cloneScene, instanceFromTemplate, toScene } from '../logic/instances.js';
+import { activeInstances, addTemporary, attachInstance, cloneScene, instanceFromTemplate, templateFingerprints, templateFromInstance, toScene } from '../logic/instances.js';
 import { isTempName, pickRandomName } from '../logic/namePool.js';
 import { renameInText } from '../logic/rename.js';
 import { uniqueId } from '../logic/text.js';
@@ -209,4 +210,19 @@ export function patchInstanceEverywhere(id, patch) {
     if (runtime.genCtx?.pre) fix(runtime.genCtx, 'pre');
     if (changed) { c.saveMetadataDebounced?.(); c.saveChat?.(); }
     return changed;
+}
+
+/**
+ * Make an NPC Library card from a chat character that has none (a temporary one, or its card was deleted), in the folder
+ * new NPCs go to. The chat keeps its instance, now a copy of that card, in every stored scene (so a swipe does not
+ * undo the link). Returns the card.
+ */
+export function createTemplateFrom(inst) {
+    const card = templateFromInstance(inst, { id: uniqueId(inst.instanceOf ?? inst.id, idTaken), folder: newNpcFolder() });
+    registerFolder(card.folder);
+    storeNewCard(card);
+    save();
+    patchInstanceEverywhere(inst.id, { temporary: false, instanceOf: card.id, templateSync: templateFingerprints(card) });
+    renderRoster();
+    return card;
 }

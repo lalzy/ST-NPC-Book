@@ -104,6 +104,19 @@ test('renameInText: full name, then the first name alone, possessives follow; wh
     assert.equal(renameInText('Bob waves.', '', 'X'), 'Bob waves.');
 });
 
+test('renameInText: an article is never a name; fullOnly leaves the first word of a role name alone', () => {
+    assert.equal(renameInText('The door opens. The Innkeeper nods.', 'The Innkeeper', 'Bob Miller'), 'The door opens. Bob Miller nods.');
+    assert.equal(renameInText('Bob nods.', 'Bob', 'The Innkeeper'), 'The Innkeeper nods.');
+    assert.equal(renameInText('The Gate opens. The Gate Guard waves.', 'Gate Guard', 'Hal', { fullOnly: true }), 'The Gate opens. Hal waves.');
+    assert.equal(renameInText('You see the Innkeeper. The Innkeeper nods.', 'The Innkeeper', 'Bob Miller', { fullOnly: true }), 'You see Bob Miller. Bob Miller nods.');
+    assert.equal(renameInText('Guard waves.', 'Guard', 'Hal', { fullOnly: true }), 'Hal waves.');
+});
+
+test('nameMentioned: a leading article does not count as the name', () => {
+    assert.equal(nameMentioned('The Innkeeper', ['I walk to the door']), false);
+    assert.equal(nameMentioned('The Innkeeper', ['I wave at the innkeeper']), true);
+});
+
 test('nameMentioned: the name or its first word, whole word, any case', () => {
     assert.equal(nameMentioned('Lily Hart', ['I saw lily yesterday']), true);
     assert.equal(nameMentioned('Lily Hart', ['Lilyanne is here']), false);

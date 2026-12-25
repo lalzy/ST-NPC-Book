@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     TEMPLATE_ONLY_KEYS, emptyScene, isScene, toScene, cloneScene, activeInstances, instanceFromTemplate, attachInstance,
-    unusedTemplates, SYNC_GROUPS, syncKeys, templateFingerprints, templateChanges, syncFromTemplate,
+    unusedTemplates, SYNC_GROUPS, syncKeys, templateFingerprints, templateChanges, syncFromTemplate, templateFromInstance, INSTANCE_ONLY_KEYS, addTemporary, cardDifferences, syncToTemplate,
 } from '../../src/logic/instances.js';
 
 const card = () => ({
@@ -129,4 +129,44 @@ test('templateFingerprints: stable for equal values regardless of key order', ()
     const b = templateFingerprints({ traits: { b: 2, a: 1 } });
     assert.equal(a.traits, b.traits);
     assert.notEqual(a.traits, templateFingerprints({ traits: { a: 1, b: 3 } }).traits);
+});
+
+test('templateFromInstance: a card from a temporary character, without link, live state or story data; a deep copy', () => {
+    const scene = emptyScene();
+    const { instance } = addTemporary(scene, { ...card(), portrait: 'lily.png' }, { postures: ['Standing'], states: ['Calm'], cast: 'main' });
+    Object.assign(instance, { feelings: 'Tired.', dead: false, details: 'Changed in chat.' });
+    const t = templateFromInstance(instance, { id: 'lily_2', folder: 'Inn' });
+    for (const k of INSTANCE_ONLY_KEYS) assert.equal(k in t, false, k);
+    assert.equal(t.id, 'lily_2');
+    assert.equal(t.folder, 'Inn');
+    assert.equal(t.details, 'Changed in chat.');
+    assert.equal(t.portrait, 'lily.png');
+    assert.deepEqual(t.outfit.map(x => x.name), ['Apron']);
+    assert.deepEqual(t.ext, { wardrobe: { items: 3 } });
+    t.traits.age = '99';
+    assert.equal(instance.traits.age, '24');
+    // the instance linked to its new card has nothing to sync
+    assert.deepEqual(templateChanges({ ...instance, templateSync: templateFingerprints(t) }, t), []);
+});
+
+test('cardDifferences / syncToTemplate: the chosen groups overwrite the template; the rest and its outfit stay', () => {
+    const t = card();
+    const inst = instanceFromTemplate(t);
+    assert.deepEqual(cardDifferences(inst, t), []);
+    Object.assign(inst, { details: 'Met in chat.', traits: { age: '25' }, outfit: [], posture: 'Sitting' });
+    inst.ext = { wardrobe: { items: 9 } };
+    delete inst.description;
+    assert.deepEqual(cardDifferences(inst, t).sort(), ['description', 'details', 'ext:wardrobe', 'traits']);
+    syncToTemplate(t, inst, ['details', 'traits', 'description']);
+    assert.equal(t.details, 'Met in chat.');
+    assert.deepEqual(t.traits, { age: '25' });
+    assert.equal('description' in t, false, 'emptied in the chat: emptied on the template');
+    assert.deepEqual(t.ext, { wardrobe: { items: 3 } }, 'not chosen');
+    assert.deepEqual(t.outfit.map(x => x.name), ['Apron']);
+    assert.equal(t.folder, 'Tavern');
+    assert.equal('posture' in t, false);
+    assert.deepEqual(templateChanges(inst, t), [], 'what was pushed does not show as a template change');
+    assert.deepEqual(cardDifferences(inst, t), ['ext:wardrobe']);
+    inst.traits.age = '30';
+    assert.equal(t.traits.age, '25', 'a deep copy');
 });

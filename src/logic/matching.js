@@ -172,6 +172,13 @@ function roleSimilarity(a, b) {
     return Math.max(hit / Math.min(wa.length, wb.length) * (hit === Math.max(wa.length, wb.length) ? 1 : 0.9), nameSimilarity(A, B));
 }
 
+/** True when a tracker entry is named after its own role ("Gate Guard", "The Innkeeper"): a description, not a personal name. */
+export function isRoleName(entry) {
+    const role = traitOf(entry, 'role') || traitOf(entry, 'occupation');
+    const name = normalize(entry?.name).replace(/^(?:the|an?) /, '');
+    return !!name && !!role && roleSimilarity(name, role) >= 0.8;
+}
+
 /** 1 when every word of `role` appears in `text` (a normalized string padded with spaces), else 0. */
 function roleInText(role, text) {
     const ws = normalize(role).split(' ').filter(w => w.length > 2);

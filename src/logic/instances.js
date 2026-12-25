@@ -109,6 +109,16 @@ export function addTemporary(scene, def, { isTaken = () => false, active = true,
     return { instance: inst, renamed: made.renamed };
 }
 
+/** Instance-only fields, not copied into a card: the link to its template, live state, and what only matters in this story. */
+export const INSTANCE_ONLY_KEYS = ['instanceOf', 'templateSync', 'temporary', 'posture', 'state', 'feelings', 'dressed', 'dead', 'cast'];
+
+/** The other way round from instanceFromTemplate: a card made from an instance as it is now (what it wears is the starting outfit). */
+export function templateFromInstance(inst, { id = inst.id, folder = '' } = {}) {
+    const card = JSON.parse(JSON.stringify(inst));
+    for (const k of INSTANCE_ONLY_KEYS) delete card[k];
+    return { ...card, id, folder, created: Date.now() };
+}
+
 /** Templates that this scene has not instanced yet (the only templates a chat may still draw from). */
 export function unusedTemplates(scene, library) {
     const sc = toScene(scene);
@@ -200,28 +210,54 @@ export function templateChanges(inst, template, schema = NPC_SYNC) {
     return out;
 }
 
+/** Copy sync groups from one card / instance to another (mutates `to`): a group the source does not have is removed. */
+function copyGroups(from, to, keys, schema) {
+    for (const k of keys || []) {
+        if (k.startsWith('ext:')) {
+            if (!schema.ext) continue;
+            const id = k.slice(4);
+            const v = from.ext?.[id];
+            to.ext = { ...(to.ext || {}) };
+            if (v === undefined) delete to.ext[id]; else to.ext[id] = JSON.parse(JSON.stringify(v));
+            continue;
+        }
+        const g = schema.groups.find(x => x.key === k);
+        if (!g) continue;
+        for (const f of g.fields) {
+            if (from[f] === undefined) delete to[f];
+            else to[f] = JSON.parse(JSON.stringify(from[f]));
+        }
+    }
+}
+
+/** Sync groups where the instance's own card differs from the template now (what a push would overwrite). */
+export function cardDifferences(inst, template, schema = NPC_SYNC) {
+    if (!inst || !template) return [];
+    return [...new Set([...syncKeys(template, schema), ...syncKeys(inst, schema)])]
+        .filter(k => hashOf(groupValue(inst, k, schema)) !== hashOf(groupValue(template, k, schema)));
+}
+
+/**
+ * The other way round from syncFromTemplate: push the chosen groups from the instance onto its template (mutates both).
+ * The template's other fields and its starting outfit are kept; the pushed groups count as seen on the instance.
+ */
+export function syncToTemplate(template, inst, keys, schema = NPC_SYNC) {
+    if (!inst || !template) return template;
+    copyGroups(inst, template, keys, schema);
+    template.updated = Date.now();
+    const fp = templateFingerprints(template, schema);
+    inst.templateSync = { ...(inst.templateSync || {}) };
+    for (const k of keys || []) if (fp[k] !== undefined) inst.templateSync[k] = fp[k]; else delete inst.templateSync[k];
+    return template;
+}
+
 /**
  * Pull the chosen groups from the template into the instance (mutates it). Other fields and live state are kept.
  * Every group in `reviewed` (default: the chosen ones) is marked as seen, so it stops showing as changed.
  */
 export function syncFromTemplate(inst, template, keys, reviewed = keys, schema = NPC_SYNC) {
     if (!inst || !template) return inst;
-    for (const k of keys || []) {
-        if (k.startsWith('ext:')) {
-            if (!schema.ext) continue;
-            const id = k.slice(4);
-            const v = template.ext?.[id];
-            inst.ext = { ...(inst.ext || {}) };
-            if (v === undefined) delete inst.ext[id]; else inst.ext[id] = JSON.parse(JSON.stringify(v));
-            continue;
-        }
-        const g = schema.groups.find(x => x.key === k);
-        if (!g) continue;
-        for (const f of g.fields) {
-            if (template[f] === undefined) delete inst[f];
-            else inst[f] = JSON.parse(JSON.stringify(template[f]));
-        }
-    }
+    copyGroups(template, inst, keys, schema);
     const fp = templateFingerprints(template, schema);
     const sync = { ...(inst.templateSync || {}) };
     for (const k of new Set([...(keys || []), ...(reviewed || [])])) {

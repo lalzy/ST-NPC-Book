@@ -2,6 +2,7 @@
 // user choices, limits, clothing and the lookups the user decides on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { nameMentioned } from '../../src/logic/rename.js';
 import { applyTracker, findLookups, isTempId, isDead } from '../../src/logic/trackerApply.js';
 import { emptyScene } from '../../src/logic/instances.js';
 
@@ -181,4 +182,25 @@ test('findLookups: a name the story already used only takes name matches; a matc
     assert.deepEqual(unmatched, [0]);
     const own = findLookups([{ name: 'Goblin' }], emptyScene(), { library: library(), threshold: 0.5, numericTolerance: 2, matcherFor: () => () => [{ id: 'tom', score: 1, name: 0 }] });
     assert.equal(own.lookups[0].candidates[0].id, 'tom');
+});
+
+test('findLookups: a role-named newcomer is asked about even when the story used that word before', () => {
+    const cards = {
+        bob: { id: 'bob', name: 'Bob Miller', traits: { gender: 'male', role: 'Innkeeper' } },
+        hal: { id: 'hal', name: 'Hal', traits: { gender: 'male', role: 'Gate Guard' } },
+    };
+    const ask = (name, role, earlier) => findLookups([{ id: 'to_be_allocated', name, new: true, traits: { gender: 'male', role } }], emptyScene(),
+        { library: cards, threshold: 0.5, numericTolerance: 2, isSpecified: (n) => nameMentioned(n, earlier) }).lookups;
+    for (const [name, role, earlier, id] of [
+        ['The Innkeeper', 'innkeeper', 'I walk to the door.', 'bob'],
+        ['Innkeeper', 'innkeeper', 'I ask the innkeeper for a room.', 'bob'],
+        ['Gate Guard', 'gate guard', 'We reach the gate.', 'hal'],
+    ]) {
+        const [lk] = ask(name, role, [earlier]);
+        assert.equal(lk?.candidates[0].id, id, name);
+        assert.equal(lk.specified, false);
+        assert.equal(lk.roleNamed, true);
+    }
+    // a personal name the story used is still that person: no role-only stand-in
+    assert.deepEqual(ask('Aldous', 'innkeeper', ['I look for Aldous.']), []);
 });

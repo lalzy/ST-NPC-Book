@@ -162,6 +162,7 @@ export const DEFAULTS = {
     threshold: 50,
     numericTolerance: 2,
     autoCreate: true,
+    newNpcsTemporary: true, // new NPCs the LLM brings in belong to their chat only (instance.temporary), never stored in the NPC Library
     trackChar: true,
     traitKeys: ['race', 'age', 'gender', 'role'],
     postures: ['Standing', 'Sitting', 'Lying down', 'Kneeling', 'Crouching', 'Leaning', 'Walking', 'Running'],

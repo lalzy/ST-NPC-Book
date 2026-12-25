@@ -2,18 +2,21 @@
 // made or last synced, and a dialog that pulls the fields the user picks into the instance (this chat only).
 
 import { ctx, hasChat } from '../../core/context.js';
-import { anyTemplate } from '../../core/libraries.js';
+import { anyTemplate, libraryOf } from '../../core/libraries.js';
 import { extensions } from '../../core/runtime.js';
-import { esc } from '../../core/utils.js';
-import { PERSONA_SYNC, SYNC_GROUPS, cloneScene, syncFromTemplate, templateChanges } from '../../logic/instances.js';
+import { lib, save } from '../../core/settings.js';
+import { clone, esc } from '../../core/utils.js';
+import { PERSONA_SYNC, SYNC_GROUPS, cardDifferences, cloneScene, syncFromTemplate, syncToTemplate, templateChanges } from '../../logic/instances.js';
 import { currentUser, pendingPersonaChanges, personaData } from '../../scene/persona.js';
-import { currentScene, writeCurrentScene } from '../../scene/roster.js';
+import { createTemplateFrom, currentScene, patchInstanceEverywhere, writeCurrentScene } from '../../scene/roster.js';
 import { updateAutoInjection } from '../../prompt/injection.js';
 import { decorateAll } from '../../speakers/decorate.js';
+import { renderLibraryList } from '../library/libraryList.js';
+import { renderRoster } from './rosterBar.js';
 
-/** The template an instance was copied from (NPC Library or an extension library), or null. */
+/** The template an instance was copied from (NPC Library or an extension library), or null (a temporary character has none). */
 export function templateOf(inst) {
-    return inst ? anyTemplate(inst.instanceOf ?? inst.id) : null;
+    return inst && !inst.temporary ? anyTemplate(inst.instanceOf ?? inst.id) : null;
 }
 
 /** Sync group keys where the instance's template has changed, [] when none (or no template). */
@@ -34,14 +37,14 @@ export function syncGroupLabel(key) {
 const TICKED = new Set(['name', 'color', 'description', 'details', 'dialogue', 'traits', 'profile', 'identity']);
 
 /** The sync dialog: tick which changed groups to copy into this chat. Resolves the ticked keys, or null on Cancel. */
-async function pickSyncKeys(head, hint, changes) {
+async function pickSyncKeys(head, hint, changes, okButton = 'Sync') {
     const c = ctx();
     const box = $(`<div class="npcb-sync">
         <div>${head}</div>
         <small class="npcb-dim">${hint}</small>
         ${changes.map(k => `<label class="checkbox_label"><input type="checkbox" class="npcb-sync-key" data-key="${esc(k)}" ${TICKED.has(k) ? 'checked' : ''}> ${esc(syncGroupLabel(k))}</label>`).join('')}
     </div>`);
-    const ok = await c.callGenericPopup(box, c.POPUP_TYPE.CONFIRM, '', { allowVerticalScrolling: true, okButton: 'Sync', cancelButton: 'Cancel' });
+    const ok = await c.callGenericPopup(box, c.POPUP_TYPE.CONFIRM, '', { allowVerticalScrolling: true, okButton, cancelButton: 'Cancel' });
     return ok ? box.find('.npcb-sync-key:checked').map((_, el) => String($(el).data('key'))).get() : null;
 }
 
@@ -70,6 +73,44 @@ export async function openTemplateSync(id) {
     writeCurrentScene(scene);
     decorateAll();
     syncedToast(keys);
+    return true;
+}
+
+/** Can this chat character's card be saved to the NPC Library? Not when its card belongs to an extension library (a Bestiary). */
+export function canPushTemplate(inst) { return !!inst && (inst.temporary || !libraryOf(inst.instanceOf ?? inst.id)); }
+
+/**
+ * Save a chat character's card to its template in the NPC Library. Without a template one is made; else a warning lists
+ * what differs, and the ticked fields of the template are overwritten. `card`: the instance as the caller's inputs hold
+ * it; `store()` writes those to the chat once the user agreed. Resolves true when the template was written.
+ */
+export async function openTemplatePush(card, store) {
+    if (!hasChat() || !canPushTemplate(card)) return false;
+    const { id } = card;
+    const t = templateOf(card);
+    if (!t) {
+        store();
+        const made = createTemplateFrom(currentScene().instances[id]);
+        renderLibraryList();
+        toastr.success(`Added ${made.name} (${made.id}) to the NPC Library.`, 'NPC Book');
+        return true;
+    }
+    const changes = cardDifferences(card, t);
+    if (!changes.length) { toastr.info(`${card.name || id}'s template is already the same.`, 'NPC Book'); return false; }
+    const keys = await pickSyncKeys(`<b><i class="fa-solid fa-triangle-exclamation npcb-warn"></i> Overwrite the template of ${esc(card.name || id)}?</b> · <small class="npcb-dim">${esc(t.id)}</small>`,
+        'The ticked fields of the template in the NPC Library are replaced with this chat\'s version. This can\'t be undone. Live state (posture, state, feelings, current outfit) is never copied.',
+        changes, 'Overwrite');
+    if (!keys?.length) return false;
+    store();
+    const inst = clone(currentScene().instances[id]);
+    const own = lib()[t.id];
+    if (!inst || !own) return false;
+    syncToTemplate(own, inst, keys);
+    save();
+    patchInstanceEverywhere(id, { templateSync: inst.templateSync });
+    renderRoster();
+    renderLibraryList();
+    toastr.success(`Saved ${keys.map(syncGroupLabel).join(', ')} to ${own.name}'s template.`, 'NPC Book');
     return true;
 }
 

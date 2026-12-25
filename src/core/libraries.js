@@ -6,7 +6,7 @@
 // With no extension libraries registered, every helper behaves exactly like NPC Book's own library.
 
 import { extensions } from './runtime.js';
-import { lib } from './settings.js';
+import { lib, settings } from './settings.js';
 
 /** Registered extensions that provide a template library (templateLibrary.getAll). */
 export function extLibraries() {
@@ -65,6 +65,20 @@ export function claimingLibrary(entry, template) {
 export function addToLibrary(ext, template, entry) {
     if (typeof ext?.templateLibrary?.add !== 'function') return false;
     try { ext.templateLibrary.add(template, entry); return true; } catch (e) { console.warn(`[NPC Book] extension ${ext.id} templateLibrary.add failed`, e); return false; }
+}
+
+/** Are NPCs the LLM brings in kept to their chat (setting newNpcsTemporary)? One an extension library claims is that library's own. */
+export function newNpcIsTemporary(owner) { return !owner && !!settings().newNpcsTemporary; }
+
+/**
+ * Store a NEW character from the tracker: in the extension library that claimed it (`owner`), nowhere when it is
+ * temporary (its chat instance is all there is), else in the NPC Library. Returns 'extension', 'temporary' or 'library'.
+ */
+export function storeNewCard(template, owner, entry) {
+    if (owner && addToLibrary(owner, template, entry)) return 'extension';
+    if (template.temporary) return 'temporary';
+    lib()[template.id] = template;
+    return 'library';
 }
 
 /** Open a card in its own library's window: the extension's templateLibrary.open(id). Returns true when an extension did. */

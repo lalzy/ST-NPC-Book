@@ -45,6 +45,7 @@ export async function mountSettings() {
     bind('#npcb_instr_role', 'instrRole', 'number');
     bind('#npcb_header', 'sceneHeader');
     bind('#npcb_autocreate', 'autoCreate', 'checkbox');
+    bind('#npcb_newtemporary', 'newNpcsTemporary', 'checkbox');
     bind('#npcb_usenamepool', 'useNamePool', 'checkbox');
     bind('#npcb_autofolder', 'autoFolder');
     bind('#npcb_maxnew', 'maxNewPerReply', 'number');

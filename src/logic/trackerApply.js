@@ -2,7 +2,7 @@
 // Applies a parsed tracker block to the chat scene (arrivals, returns, changes, departures, new NPCs).
 
 import { attachInstance, cloneScene, instanceFromTemplate, unusedTemplates } from './instances.js';
-import { identityCandidates, resolveEntry } from './matching.js';
+import { identityCandidates, isRoleName, resolveEntry } from './matching.js';
 import { isTempName } from './namePool.js';
 import { applyOutfitChange, normOutfitChange, resolveOutfit } from './outfit.js';
 import { PROFILE_TRAIT_KEYS, profileFromEntry } from './profile.js';
@@ -205,7 +205,8 @@ export function applyTracker(list, prevScene, { library, threshold, numericToler
  * (see identityCandidates) against this chat's instances first; only when none comes close, against library templates this chat has not used.
  * An entry marked "new": true always goes through the name match. Characters leaving, excluded names and entries
  * without a name are skipped. isSpecified(name) → true when the story named this person before (then only name matches count).
- * Returns [{ index, entry, source: 'instance' | 'template', candidates: [{ id, score }] }]
+ * A name that is only the entry's role ("Gate Guard") never counts as named before: the story used the word, not a name.
+ * Returns [{ index, entry, source: 'instance' | 'template', candidates: [{ id, score }], specified, roleNamed }]
  * (only entries with at least one candidate), and `unmatched`: indexes that had a name but no candidate.
  */
 export function findLookups(list, prevScene, { library, threshold, numericTolerance, excludeNames = [], minScore = 0.7, limit = 5, isSpecified = null, matcherFor = null, repeatable = null }) {
@@ -233,7 +234,8 @@ export function findLookups(list, prevScene, { library, threshold, numericTolera
             if (hit.id && scene.active.includes(hit.id) && repeatable(scene.instances[hit.id])) continue;
         }
         // A name the story already used (e.g. the user wrote it) is that person: only name matches, no role-only stand-ins.
-        const specified = !tempName && typeof isSpecified === 'function' && !!isSpecified(nm);
+        const roleNamed = !tempName && isRoleName(raw);
+        const specified = !tempName && !roleNamed && typeof isSpecified === 'function' && !!isSpecified(nm);
         // An extension library that claims the entry may match it its own way (e.g. enemies by what they are).
         const own = typeof matcherFor === 'function' ? matcherFor(raw) : null;
         const keep = (list) => (specified && !own ? list.filter(c => c.name >= minScore) : list);
@@ -245,7 +247,7 @@ export function findLookups(list, prevScene, { library, threshold, numericTolera
             candidates = keep(match(raw, pool));
             source = 'template';
         }
-        if (candidates.length) lookups.push({ index: i, entry: raw, source, candidates, specified });
+        if (candidates.length) lookups.push({ index: i, entry: raw, source, candidates, specified, roleNamed });
         else unmatched.push(i);
     }
     return { lookups, unmatched };

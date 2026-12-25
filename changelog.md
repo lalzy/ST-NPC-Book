@@ -11,6 +11,8 @@
 - Fixed user's state of dress (didn't send state of dress so LLm would hallucinate based on historical context).
 - Added user-tag wrapping as an option (<character_card id="user">..usermessage..</character_card>) to attempt to combat LLM confusion
 - Changed <npc> tag to <character_card> tag instead to combat LLM confusion (confusing <npc> and <npcs> tags)
+- Added temporary NPC creation instead of permanent ones.
+- Added ability to make temporary NPC into permanent ones
 
 # 0.9.4
 - Fixing dead paths, UTs etc.

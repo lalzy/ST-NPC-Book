@@ -9,7 +9,13 @@ function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 /** A display name without stray punctuation ("Gandalf the gray!" → "Gandalf the gray"). */
 function cleanName(s) { return String(s ?? '').trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''); }
 
-function firstWord(s) { return cleanName(s).split(/\s+/)[0] || ''; }
+const ARTICLE = /^(?:the|an?)\s+/i;
+
+/** The word a character goes by alone ("Lily" of "Lily Hart"), or '' for a name that starts with an article ("The Innkeeper"). */
+function firstWord(s) {
+    const n = cleanName(s);
+    return ARTICLE.test(n) ? '' : n.split(/\s+/)[0] || '';
+}
 
 /** Replace every whole-word `from` (case-sensitive by default; case-insensitive when `ci` is true, e.g. temp placeholders). */
 function replaceWord(text, from, to, ci = false) {
@@ -33,21 +39,27 @@ export function remapSpeakerIds(text, idMap) {
 /**
  * Rename a character in the story text: the full name, then the first name alone
  * ("Aldric Stormcrow" → "Gandalf the gray", "Aldric" → "Gandalf"). Possessives follow ("Aldric's" → "Gandalf's").
+ * fullOnly: only the full name, with any article before it, for a name that is a role ("the Gate Guard" → "Hal"; "Gate" stays).
  */
-export function renameInText(text, fromName, toName) {
+export function renameInText(text, fromName, toName, { fullOnly = false } = {}) {
     const from = cleanName(fromName), to = cleanName(toName);
     if (!from || !to || from.toLowerCase() === to.toLowerCase()) return String(text ?? '');
     const ci = isTempName(from);
     let out = String(text ?? '');
+    if (fullOnly) {
+        const bare = from.replace(ARTICLE, '');
+        for (const art of ['The ', 'the ', 'An ', 'an ', 'A ', 'a ', '']) out = replaceWord(out, art + bare, to, ci);
+        return out;
+    }
     if (from.includes(' ')) out = replaceWord(out, from, to, ci);
-    const f1 = firstWord(from), t1 = firstWord(to);
+    const f1 = firstWord(from), t1 = firstWord(to) || to;
     if (f1 && t1 && f1.toLowerCase() !== t1.toLowerCase()) out = replaceWord(out, f1, from.includes(' ') ? t1 : (to.includes(' ') ? t1 : to), ci);
     return out;
 }
 
-/** True when `name` (or its first word) appears as a whole word in any of the texts. */
+/** True when `name` (without a leading article) or its first word appears as a whole word in any of the texts. */
 export function nameMentioned(name, texts) {
-    const n = cleanName(name);
+    const n = cleanName(name).replace(ARTICLE, '');
     if (!n) return false;
     const res = [n, firstWord(n)].filter(Boolean).map(x => new RegExp(`(?<![\\p{L}\\p{N}_])${escRe(x)}(?![\\p{L}\\p{N}_])`, 'iu'));
     return (texts || []).some(t => res.some(re => re.test(String(t ?? ''))));

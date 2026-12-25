@@ -6,9 +6,9 @@ import { newNpcFolder, registerFolder } from '../core/folders.js';
 import { pickColor } from '../core/npcs.js';
 import { outfitCatalog, pipe, runEntryHooks, transformEntries } from '../core/extHooks.js';
 import { customFields, fieldKey, fieldsFromEntry, mergeFieldValues } from '../core/fields.js';
-import { addToLibrary, allTemplates, claimingLibrary, isRepeatable } from '../core/libraries.js';
+import { allTemplates, claimingLibrary, isRepeatable, newNpcIsTemporary, storeNewCard } from '../core/libraries.js';
 import { extensions, runtime } from '../core/runtime.js';
-import { lib, save, settings } from '../core/settings.js';
+import { save, settings } from '../core/settings.js';
 import { clone, sig } from '../core/utils.js';
 import { attachInstance, cloneScene, toScene } from '../logic/instances.js';
 import { resolveRef } from '../logic/matching.js';
@@ -98,13 +98,13 @@ function rewriteReply(text, list, ids, choices, lookups, scene, extraRenames = [
         if (slug && slug !== id && (isTempId(written) || !sc.instances[slug])) idMap[slug] = id;
         const lk = lookups.find(x => x.index === i);
         const target = sc.instances[id];
-        if (choices[i]?.link && lk && !lk.specified && e.name && target?.name && normalize(e.name) !== normalize(target.name)) renames.push([e.name, target.name]);
+        if (choices[i]?.link && lk && !lk.specified && e.name && target?.name && normalize(e.name) !== normalize(target.name)) renames.push([e.name, target.name, { fullOnly: lk.roleNamed }]);
     }
     // One new character this reply: a bare placeholder in a speaker tag can only mean them.
     const fresh = list.map((e, i) => (e && typeof e === 'object' && (isTempId(cleanId(e.id)) || (!e.id && e.new)) ? ids[i] : null)).filter(Boolean);
     if (fresh.length === 1 && !idMap.to_be_allocated) idMap.to_be_allocated = fresh[0];
     let out = remapSpeakerIds(text, idMap);
-    for (const [from, to] of renames) out = renameInText(out, from, to);
+    for (const [from, to, opts] of renames) out = renameInText(out, from, to, opts);
     return out;
 }
 
@@ -336,6 +336,7 @@ export async function processLastMessage() {
                         t.color = t.color || pickColor();
                         const owner = entry ? claimingLibrary(entry, t) : null;
                         if (owner) claimedBy.set(t.id, owner);
+                        else if (newNpcIsTemporary(owner)) t.temporary = true; // copied to its instance; the card is not stored
                         else { t.folder = newNpcFolder(); registerFolder(t.folder); }
                         for (const ext of extensions.values()) {
                             if (typeof ext.fromTracker !== 'function' || !entry) continue;
@@ -368,11 +369,12 @@ export async function processLastMessage() {
                     catalogFor: (inst) => (s.trackOutfits ? outfitCatalog({ source: 'tracker', kind: 'char', id: inst.id, subject: inst, ext: inst.ext || {} }) : { items: [], strict: false }),
                     onCreate: instanceOpts().onCreate,
                 });
-                const createdNpcs = [], createdExt = [];
+                const createdNpcs = [], createdTemp = [], createdExt = [];
                 r.created.forEach((t, i) => {
                     const owner = claimedBy.get(t.id);
-                    if (owner && addToLibrary(owner, t, r.createdEntries?.[i])) createdExt.push({ t, owner });
-                    else { lib()[t.id] = t; createdNpcs.push(t); }
+                    const where = storeNewCard(t, owner, r.createdEntries?.[i]);
+                    if (where === 'extension') createdExt.push({ t, owner });
+                    else (where === 'temporary' ? createdTemp : createdNpcs).push(t);
                 });
                 if (r.skipped?.length) {
                     toastr.warning(`Skipped ${r.skipped.length} more new character${r.skipped.length > 1 ? 's' : ''} (limit ${s.maxNewPerReply} per reply): ${r.skipped.join(', ')}`, 'NPC Book');
@@ -391,6 +393,7 @@ export async function processLastMessage() {
                     toastr.info(`New NPC${createdNpcs.length > 1 ? 's' : ''}: ${createdNpcs.map(t => `${t.name} (${t.id})`).join(', ')}`, 'NPC Book');
                     renderLibraryList();
                 }
+                if (createdTemp.length) toastr.info(`New temporary NPC${createdTemp.length > 1 ? 's' : ''}: ${createdTemp.map(t => `${t.name} (${t.id})`).join(', ')}`, 'NPC Book');
                 for (const owner of new Set(createdExt.map(x => x.owner))) {
                     const list = createdExt.filter(x => x.owner === owner).map(x => `${x.t.name} (${x.t.id})`);
                     const where = owner.templateLibrary.label || owner.label || owner.id;
